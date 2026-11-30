@@ -171,10 +171,6 @@ section.main .block-container {
 [data-testid="stMetric"] {height:100%;}
 @media(max-width:850px){[data-testid="stMain"] .block-container{padding-left:1rem!important;padding-right:1rem!important;}}
 
-
-/* Sidebar depot selector: dark text on its light input surface. */
-[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#fff!important;color:#102B50!important;}
-[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] * {color:#102B50!important;-webkit-text-fill-color:#102B50!important;}
 </style>""", unsafe_allow_html=True)
 
 
@@ -1180,7 +1176,13 @@ def sidebar() -> None:
             f'<div class="role">{role}</div></div></div>',
             unsafe_allow_html=True,
         )
-        if st.button("Sign out", icon=":material/logout:", width="stretch"):
+        st.markdown("""<style>
+        [data-testid="stSidebar"] [class*="st-key-ov_sign_out"] button {background:#344575!important;border:1px solid #8294bf!important;color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;}
+        [data-testid="stSidebar"] [class*="st-key-ov_sign_out"] button * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
+        [data-testid="stSidebar"] [class*="st-key-ov_sign_out"] button:hover {background:#43598d!important;}
+        [data-testid="stSidebar"] [class*="st-key-ov_sign_out"] button:focus-visible {outline:2px solid #a5d8ff!important;outline-offset:2px;}
+        </style>""", unsafe_allow_html=True)
+        if st.button("Sign out", key="ov_sign_out", icon=":material/logout:", width="stretch"):
             database.drop_session(st.session_state.get("session_token"))
             database.audit(user["org_id"], user["email"], "Signed out")
             for key in ("user", "session_token", "settings", "depot_selector", "forecast_stamps"):

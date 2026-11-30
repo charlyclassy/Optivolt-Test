@@ -1474,7 +1474,8 @@ def render_fast_forecast(name):
         seed = hist
     try:
         if scenario:
-            st.markdown(f'<div class="ov-period"><strong>Prediction period · {hours} hours</strong> &nbsp; {pred.index[0]:%d %b %Y %H:%M} – {(pred.index[-1] + pd.Timedelta(minutes=15)):%d %b %Y %H:%M} (end exclusive)</div>', unsafe_allow_html=True)
+            period_label = f"{hours // 24} days" if hours >= 48 and hours % 24 == 0 else f"{hours} hours"
+            st.markdown(f'<div class="ov-period"><strong>Prediction period · {period_label}</strong> &nbsp; {pred.index[0]:%d %b %Y %H:%M} – {(pred.index[-1] + pd.Timedelta(minutes=15)):%d %b %Y %H:%M} (end exclusive)</div>', unsafe_allow_html=True)
             if method.startswith('Dedicated'):
                 st.caption('**Forecast method: LSTM 2 — Long-term forecast.** '
                            'A 30-day forecast using the saved long-term model.')
@@ -1524,10 +1525,17 @@ def render_fast_forecast(name):
         from forecast_ui import cards, panel
         cards([('Highest expected electricity demand', f'{peak:.2f} kW'), ('Maximum electricity available', f'{capacity:.1f} kW'), ('Maximum predicted capacity exceedance' if excess_kw > 0 else 'Minimum spare grid capacity', f'{excess_kw:.2f} kW' if excess_kw > 0 else f'{capacity-peak:.2f} kW'), ('Total electricity expected to be used', f'{energy_kwh:,.1f} kWh'), ('Time demand may reach or exceed the limit', f'{breach_hours:g} hours'), ('Busiest predicted time', peak_time.strftime('%d %b %H:%M'))])
 
-        from forecast_ui import assessment
-        assessment(peak, capacity, int(warnings.sum()) * 15, int(breaches.sum()) * 15)
+        try:
+            from forecast_ui import assessment
+        except ImportError:
+            assessment = None
+        if assessment is not None:
+            assessment(peak, capacity, int(warnings.sum()) * 15, int(breaches.sum()) * 15, depot=name)
+        else:
+            panel('Forecast Capacity Assessment',
+                  f'Warning threshold: {capacity * 0.8:.2f} kW. Warning exposure: {int(warnings.sum()) * 15} min. Breach exposure: {int(breaches.sum()) * 15} min. Forecasts are estimates, not measurements.',
+                  'critical' if breaches.any() else 'warning' if warnings.any() else 'normal')
 
-        st.caption('Forecasts are estimates, not measurements. Recursive LSTM predictions can lose daily peaks; use validated performance metrics and capacity planning before operational decisions.')
         fig = go.Figure()
         fig.add_trace(go.Scatter(
             x=pred.index, y=pred.values,

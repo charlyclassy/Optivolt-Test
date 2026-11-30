@@ -1,0 +1,1 @@
+Replace forecast_ui.py and depot_updates.py together in repository root. app.py is optional: merge sidebar CSS if your app.py has newer changes. Commit and reboot Streamlit. No retraining. Syntax checked; live deployment not tested.
