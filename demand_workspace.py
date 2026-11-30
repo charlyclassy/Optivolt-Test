@@ -27,15 +27,16 @@ def render(selected=None):
     if not names:
         st.warning('No depot data is available. Upload a depot dataset first.')
         return
-    if selected in names or st.session_state.get('dw_forecast_depot') not in names:
+    # Callbacks run before either selector is instantiated on the next run.
+    if st.session_state.get('dw_forecast_depot') not in names:
         st.session_state['dw_forecast_depot'] = default
-    def _workspace_depot_changed():
+    def _change_depot():
         choice = st.session_state['dw_forecast_depot']
         st.session_state['optivolt_portfolio_selection'] = choice
         st.session_state['current_depot'] = choice
         for key in ('active_uploaded_pipeline', 'active_uploaded_pipeline_depot', '_uploaded_horizon_cache'):
             st.session_state.pop(key, None)
-    depot=st.selectbox('Depot',names,key='dw_forecast_depot',on_change=_workspace_depot_changed)
+    depot=st.selectbox('Depot',names,key='dw_forecast_depot',on_change=_change_depot)
     # A placeholder lets the panel reflect a forecast saved further down this
     # SAME Streamlit run, rather than showing the pre-generation snapshot.
     consistency_slot = st.empty()
@@ -48,18 +49,20 @@ def render(selected=None):
                 _snapshot = _ov_forecast_store.load(depot)
                 if _snapshot is None:
                     st.info('No validated saved forecast for this depot. Generate a new LSTM forecast below; it will become the shared reference for Planning, Alerts and Reports.')
-                    _save_diagnostics = _ov_forecast_store.last_save_status()
+                    _status_reader = getattr(_ov_forecast_store, 'last_save_status', None)
+                    _save_diagnostics = _status_reader() if callable(_status_reader) else {}
                     if _save_diagnostics.get('detail'):
                         st.warning('Last forecast storage issue: ' + str(_save_diagnostics['detail']))
                 else:
                     _series = _snapshot['demand_kw']
-                    _ref = _ov_forecast_store.forecast_reference(_snapshot)
-                    _col1, _col2, _col3 = st.columns(3)
-                    _col1.metric('Saved LSTM peak', f'{max(_series):.2f} kW')
-                    _col2.metric('Forecast grid limit', f"{float(_snapshot['capacity_kw']):.2f} kW")
-                    _col3.metric('Forecast readings', f'{len(_series):,}')
+                    _reference_reader = getattr(_ov_forecast_store, 'forecast_reference', None)
+                    _ref = _reference_reader(_snapshot) if callable(_reference_reader) else None
+                    from forecast_ui import cards
+                    cards([('Saved LSTM peak', f'{max(_series):.2f} kW'), ('Forecast grid limit', f"{float(_snapshot['capacity_kw']):.2f} kW"), ('Forecast readings', f'{len(_series):,}')])
                     render_card('Shared LSTM forecast reference', f'{depot} · {_snapshot["model"]}. This saved prediction is the common baseline for Planning, System Alerts and Reports.', tone='blue', reference=_ref)
-                    _storage = _ov_forecast_store.last_save_status().get('storage')
+                    _status_reader = getattr(_ov_forecast_store, 'last_save_status', None)
+                    _save_diagnostics = _status_reader() if callable(_status_reader) else {}
+                    _storage = _save_diagnostics.get('storage')
                     if _storage:
                         st.caption(f'Saved in: {_storage}. Local Streamlit storage is not guaranteed to survive an app restart.')
             except (ImportError, OSError, KeyError, TypeError, ValueError) as _forecast_exc:

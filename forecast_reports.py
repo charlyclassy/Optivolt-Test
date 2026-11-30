@@ -20,6 +20,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 import depot_updates as dep
 import forecast_results_store
 from forecast_alerts import evaluate_snapshot
+from forecast_ui import cards, panel, table as styled_table
 
 
 def build_report(payload):
@@ -147,21 +148,21 @@ def render(selected=None):
                f"**Forecast period:** {risk['series'].index[0]:%d %b %Y %H:%M} – "
                f"{risk['series'].index[-1]:%d %b %Y %H:%M} · "
                 f"**Forecast ref:** {forecast_results_store.forecast_reference(payload)}")
-    a,b,c,d = st.columns(4)
-    a.metric('LSTM forecast peak', f"{risk['peak']:.2f} kW")
-    b.metric('Grid capacity', f"{risk['capacity']:.2f} kW")
-    c.metric('Available headroom', f"{risk['headroom']:.2f} kW")
-    d.metric('Warning threshold (80%)', f"{risk['warning']:.2f} kW")
-    if risk['breaches']:
-        st.error(status)
-    elif risk['warnings']:
-        st.warning(status)
-    else:
-        st.success(status)
+    cards([('LSTM forecast peak', f"{risk['peak']:.2f} kW"), ('Grid capacity', f"{risk['capacity']:.2f} kW"), ('Available headroom', f"{risk['headroom']:.2f} kW"), ('Warning threshold (80%)', f"{risk['warning']:.2f} kW")])
+    panel('Capacity assessment', status, 'critical' if risk['breaches'] else 'warning' if risk['warnings'] else 'normal')
     st.subheader('Operational Asset Report Preview')
-    st.dataframe(report, use_container_width=True, hide_index=True, height=560)
+    styled_table(report, 560)
     st.subheader('Forecast Interval Detail')
-    st.dataframe(forecasts, use_container_width=True, hide_index=True, height=330)
+    st.caption('15-minute demand predictions and capacity status. Filters affect the preview only; exports retain all intervals.')
+    choice = st.selectbox('Capacity status filter', ['All', 'Normal', 'Warning', 'Critical'], key='ov_report_status_filter')
+    view = forecasts if choice == 'All' else forecasts[forecasts['Capacity Status'] == {'Normal':'Within warning threshold','Warning':'Warning','Critical':'Breach'}[choice]]
+    st.caption(f'{len(view):,} matching intervals')
+    page_size = 200
+    pages = max(1, (len(view)+page_size-1)//page_size)
+    page = st.selectbox('Preview page', range(1,pages+1), key='ov_report_page')
+    styled_table(view.iloc[(page-1)*page_size:page*page_size], 420)
+    panel('Report Export Centre', 'Download the complete operational summary or the full forecast interval dataset.')
+    st.markdown('<style>div[data-testid="stDownloadButton"] button{background:#17365d!important;border:1px solid #427aff!important;border-radius:12px!important;min-height:52px}div[data-testid="stDownloadButton"] button *{color:#fff!important;-webkit-text-fill-color:#fff!important}</style>', unsafe_allow_html=True)
     stem = str(depot).strip().replace(' ', '_') + '_LSTM_Operational_Forecast_Report'
     c1,c2,c3=st.columns(3)
     c1.download_button('⬇️ Download Operational Report (CSV)',

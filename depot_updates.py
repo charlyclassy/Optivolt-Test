@@ -1517,15 +1517,8 @@ def render_fast_forecast(name):
         excess_kw = max(0.0, peak - capacity)
         breach_hours = float(breaches.sum()) * 0.25
         warning_hours = float(warnings.sum()) * 0.25
-        a, b, c = st.columns(3)
-        a.metric('Highest expected electricity demand', f'{peak:.2f} kW')
-        b.metric('Maximum electricity available', f'{capacity:.1f} kW')
-        c.metric('Maximum predicted capacity exceedance' if excess_kw > 0 else 'Minimum spare grid capacity',
-                 f'{excess_kw:.2f} kW' if excess_kw > 0 else f'{capacity - peak:.2f} kW')
-        d, e, f = st.columns(3)
-        d.metric('Total electricity expected to be used', f'{energy_kwh:,.1f} kWh')
-        e.metric('Time demand may reach or exceed the limit', f'{breach_hours:g} hours')
-        f.metric('Busiest predicted time', peak_time.strftime('%d %b %H:%M'))
+        from forecast_ui import cards, panel
+        cards([('Highest expected electricity demand', f'{peak:.2f} kW'), ('Maximum electricity available', f'{capacity:.1f} kW'), ('Maximum predicted capacity exceedance' if excess_kw > 0 else 'Minimum spare grid capacity', f'{excess_kw:.2f} kW' if excess_kw > 0 else f'{capacity-peak:.2f} kW'), ('Total electricity expected to be used', f'{energy_kwh:,.1f} kWh'), ('Time demand may reach or exceed the limit', f'{breach_hours:g} hours'), ('Busiest predicted time', peak_time.strftime('%d %b %H:%M'))])
 
         # Plain-language interpretation. The forecast is a prediction, not a measured overload.
         # Inline colours keep the message readable even with the app's global Streamlit theme.
@@ -1559,13 +1552,13 @@ def render_fast_forecast(name):
   </p>
 </div>""", unsafe_allow_html=True)
         elif warnings.any():
-            st.info(f'Your depot is expected to stay within its {capacity:.2f} kW grid limit, '
+            panel('Capacity warning predicted', f'Your depot is expected to stay within its {capacity:.2f} kW grid limit, '
                     f'but demand may reach at least 80% of that limit for about {warning_hours:g} hours. '
                     'Consider staggering charging during busy periods. '
-                    'This is a forecast, not a measurement.')
+                    'This is a forecast, not a measurement.', 'warning')
         else:
-            st.info(f'The model predicts demand below the {capacity:.2f} kW grid limit and its 80% warning threshold. '
-                    'This does not establish that the depot will remain within capacity.')
+            panel('No capacity warning predicted', f'The model predicts demand below the {capacity:.2f} kW grid limit and its 80% warning threshold. '
+                    'This does not establish that the depot will remain within capacity.', 'normal')
 
         st.caption('Forecasts are estimates, not measurements. Recursive LSTM predictions can lose daily peaks; use validated performance metrics and capacity planning before operational decisions.')
         fig = go.Figure()

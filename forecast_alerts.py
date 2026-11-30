@@ -14,6 +14,7 @@ import streamlit as st
 import depot_updates as dep
 import forecast_results_store
 from forecast_status_cards import render_card
+from forecast_ui import cards, panel
 
 
 def evaluate_snapshot(payload):
@@ -197,11 +198,7 @@ def render(selected=None):
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader('Warning and Breach Timing')
-    x,y,z = st.columns(3)
-    x.metric('First warning', risk['first_warning'].strftime('%d %b %H:%M') if risk['first_warning'] is not None else 'Not projected')
-    y.metric('First capacity breach', risk['first_breach'].strftime('%d %b %H:%M') if risk['first_breach'] is not None else 'Not projected')
-    z.metric('Total capacity breach duration', f"{risk['breach_hours']:g} hours")
-    st.subheader('Operational Recommendation')
-    st.write(recommendation)
+    cards([('First warning', risk['first_warning'].strftime('%d %b %H:%M') if risk['first_warning'] is not None else 'Not projected'), ('First capacity breach', risk['first_breach'].strftime('%d %b %H:%M') if risk['first_breach'] is not None else 'Not projected'), ('Total capacity breach duration', f"{risk['breach_hours']:g} hours")])
+    panel('Operational Recommendation', recommendation, 'critical' if risk['breaches'] else 'warning' if risk['warnings'] else 'normal')
     st.caption('These are predictions from the saved Demand Prediction run, not live electrical measurements. '
                'Run a new demand prediction after changing depot inputs or capacity settings to update this assessment.')
