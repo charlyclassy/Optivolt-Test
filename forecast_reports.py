@@ -123,10 +123,16 @@ def render(selected=None):
     if not names:
         st.info('No depot is available. Add a depot and generate an LSTM prediction first.')
         return
+    # A named sidebar selection is authoritative. In portfolio mode,
+    # retain the local selector and default to the last demand forecast depot.
     last = st.session_state.get('dw_forecast_depot')
-    preferred = last if last in names else selected if selected in names else names[0]
+    preferred = selected if selected in names else last if last in names else names[0]
+    if selected in names:
+        st.session_state['ov_report_depot'] = selected
+    elif st.session_state.get('ov_report_depot') not in names:
+        st.session_state['ov_report_depot'] = preferred
     depot = st.selectbox('Depot for operational report', names,
-                         index=names.index(preferred), key='ov_report_depot')
+                         key='ov_report_depot', disabled=selected in names)
     payload = forecast_results_store.load(depot)
     if payload is None:
         st.info(f'No saved LSTM forecast is available for {depot}. '

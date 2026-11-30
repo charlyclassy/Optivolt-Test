@@ -61,11 +61,16 @@ def render(selected=None):
 
     # Demand Prediction's selection is preferred so the user sees exactly the
     # same depot on arrival, even if the portfolio sidebar was set to All 9 Depots.
+    # A named sidebar selection is authoritative. In portfolio mode,
+    # retain the local selector and default to the last demand forecast depot.
     last = st.session_state.get('dw_forecast_depot')
-    preferred = last if last in names else selected if selected in names else names[0]
-    # Explicit selector avoids accidentally showing another depot's saved result.
+    preferred = selected if selected in names else last if last in names else names[0]
+    if selected in names:
+        st.session_state['ov_alerts_depot'] = selected
+    elif st.session_state.get('ov_alerts_depot') not in names:
+        st.session_state['ov_alerts_depot'] = preferred
     depot = st.selectbox('Depot for capacity alerts', names,
-                         index=names.index(preferred), key='ov_alerts_depot')
+                         key='ov_alerts_depot', disabled=selected in names)
     payload = forecast_results_store.load(depot)
     if not payload:
         st.info(f'No saved LSTM prediction is available for {depot}. Open Demand Prediction, select this depot, and generate a forecast.')
