@@ -171,6 +171,10 @@ section.main .block-container {
 [data-testid="stMetric"] {height:100%;}
 @media(max-width:850px){[data-testid="stMain"] .block-container{padding-left:1rem!important;padding-right:1rem!important;}}
 
+
+/* Sidebar depot selector: dark text on its light input surface. */
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#fff!important;color:#102B50!important;}
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] * {color:#102B50!important;-webkit-text-fill-color:#102B50!important;}
 </style>""", unsafe_allow_html=True)
 
 
@@ -1149,12 +1153,15 @@ def sidebar() -> None:
         if previous not in optivolt_choices:
             st.session_state["optivolt_portfolio_selection"] = "All 9 Depots"
         def _sidebar_depot_changed():
-            choice = st.session_state["optivolt_portfolio_selection"]
-            if choice != "All 9 Depots":
-                st.session_state["dw_forecast_depot"] = choice
-                st.session_state["current_depot"] = choice
-            for key in ("active_uploaded_pipeline", "active_uploaded_pipeline_depot", "_uploaded_horizon_cache"):
-                st.session_state.pop(key, None)
+            # Widget callbacks execute before the next page render, so synchronising
+            # here avoids modifying an already-created Streamlit widget.
+            new_depot = st.session_state.get("optivolt_portfolio_selection")
+            if new_depot in dep.visible_depots():
+                st.session_state["dw_forecast_depot"] = new_depot
+                st.session_state["current_depot"] = new_depot
+                for key in ("active_uploaded_pipeline", "active_uploaded_pipeline_depot", "_uploaded_horizon_cache"):
+                    st.session_state.pop(key, None)
+
         chosen = st.selectbox("Depot selection", optivolt_choices,
                               key="optivolt_portfolio_selection", label_visibility="collapsed",
                               on_change=_sidebar_depot_changed)

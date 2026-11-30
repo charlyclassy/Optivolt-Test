@@ -125,6 +125,26 @@ def render(depot: str, current_capacity_kw=None):
             exports.append({'Depot':depot,'Model':name,'Evaluation_horizon':horizon,'Criterion':label,
                             'Result':value,'Notes':note, 'Risk_threshold_kw':risk_cap or '',
                             'Evidence':'Saved model held-out evaluation' if label in ['MAE','RMSE','R²','Peak-demand MAE'] else ('Recomputed saved-model holdout' if measured and label != 'Training duration' else 'Original training log not supplied')})
+    with st.container(border=True):
+        st.markdown("#### Model performance interpretation")
+        for name, base, measured in records:
+            notes = []
+            if not base:
+                notes.append("No verified saved evaluation record available.")
+            elif isinstance(base.get('test_r2'), (int, float)) and base['test_r2'] < 0:
+                notes.append("Negative R²: worse than a constant test-mean prediction.")
+            if measured and measured.get('risk_fn', 0) > 0:
+                notes.append(f"Missed {measured['risk_fn']:,} actual breach forecast instances; do not rely on this model alone for capacity alerts.")
+            if base and base.get('test_peak_error_kw') is None:
+                notes.append("Peak-demand error unavailable in the saved record.")
+            if not measured:
+                notes.append("Matched capacity-risk evidence unavailable.")
+            st.markdown(f"**{name}**")
+            st.write(" ".join(notes) or "Review the recorded errors and risk scores against operational requirements.")
+        st.caption("Different forecast horizons are not a matched head-to-head comparison. Overlapping windows can repeat target timestamps.")
+    with st.expander("How to interpret the nine evaluation criteria"):
+        for label, _, note in metric_rows({}, {}):
+            st.markdown(f"**{label}:** {note}.")
     st.caption('Risk metrics use the specified historical planning threshold, not a verified contractual limit. “No alerts issued” means the false-alarm ratio denominator is zero; it is not a measured 0% false-alarm rate. Original training durations were not present in the supplied records.')
     with st.expander('Evaluation evidence and threshold details',expanded=False):
         for name, base, measured in records:
@@ -140,4 +160,4 @@ def render(depot: str, current_capacity_kw=None):
                     break
     stream = io.StringIO();out = csv.DictWriter(stream,fieldnames=list(exports[0]));out.writeheader();out.writerows(exports)
     st.download_button('Download LSTM 1 and LSTM 2 nine-criteria evaluation (CSV)',stream.getvalue().encode(),
-                       file_name='optivolt_saved_lstm_nine_criteria.csv',mime='text/csv',key='saved_lstm_nine_criteria_export')
+                       file_name=f'optivolt_{depot.lower().replace(chr(32), chr(95))}_saved_lstm_nine_criteria.csv',mime='text/csv',key='saved_lstm_nine_criteria_export')
