@@ -7556,9 +7556,9 @@ elif nav_selection == "⚙️ Model Performance":
     _performance_depot = st.session_state.get("current_depot", "")
     _optivolt_info_cards([
         ("SELECTED DEPOT", _performance_depot or "Not selected"),
-        ("EVALUATION DATA", f"{_performance_depot} readings only"),
+        ("VALIDATION DATA", "Historical readings"),
         ("GRID CAPACITY", f"{float(st.session_state['grid_limit']):,.1f} kW"),
-        ("MODEL COMPARISON", "Four models · opt-in training"),
+        ("FORECASTING MODELS", "2 LSTM models"),
     ])
     # Saved LSTM 1 / LSTM 2 evaluation from their original held-out windows.
     # This comparison is separate from the Bexleyheath four-model experiment.
@@ -7632,9 +7632,9 @@ elif nav_selection == "⚙️ Model Performance":
             _plot.add_scatter(x=_plot_times, y=_l[:400], mode="lines", name="Saved LSTM")
             _plot.add_scatter(x=_plot_times, y=_b[:400], mode="lines", name="Previous-day baseline")
             _plot.update_layout(title="Historical held-out actual vs predicted (first 400 valid readings)",
-                                xaxis_title="Held-out date and time", yaxis_title="Demand (kW)", height=400,
+                                xaxis_title="Held-out date and time", yaxis_title="Demand (kW)", height=350, margin=dict(l=55,r=20,t=45,b=65),
                                 font=dict(color="#17263B", size=14),
-                                legend=dict(font=dict(color="#17263B", size=13)),
+                                legend=dict(orientation="h", y=1.02, x=0, yanchor="bottom", font=dict(color="#17263B", size=12)),
                                 xaxis=dict(tickfont=dict(color="#334155", size=12)),
                                 yaxis=dict(tickfont=dict(color="#334155", size=12)))
             st.plotly_chart(_plot, use_container_width=True)
