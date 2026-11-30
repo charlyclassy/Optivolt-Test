@@ -7479,11 +7479,11 @@ elif nav_selection == "🚗 Scenario Analysis":
                 return f"{abs(value):.1f}% {'higher' if value > 0 else 'lower'}"
             def _duration_label(minutes):
                 hours, mins = divmod(int(round(minutes)), 60)
-                return f"{hours} h {mins:02d} min"
+                return " ".join(([f"{hours} hour" + ("s" if hours != 1 else "")] if hours else []) + ([f"{mins} minute" + ("s" if mins != 1 else "")] if mins else [])) or "0 minutes"
             _tiles = [
                 ("Peak demand", f"{scenario_peak:.1f} kW", _change_label(peak_change_pct), "#E1EDFC", "#153C69"),
                 ("Energy (total)", f"{scenario_energy_kwh:,.1f} kWh", _change_label(energy_change_pct), "#DDF3EB", "#145747"),
-                ("Warning exposure", f"{scenario_warning_minutes:,.0f} min", ("No warnings projected" if scenario_warning_minutes == 0 else _duration_label(scenario_warning_minutes)), ("#DDF3EB" if scenario_warning_minutes == 0 else "#FFF2D2"), ("#145747" if scenario_warning_minutes == 0 else "#805000")),
+                ("Warning exposure", ("None predicted" if scenario_warning_minutes == 0 else _duration_label(scenario_warning_minutes)), f"{scenario_warning_intervals} × 15-minute intervals", ("#DDF3EB" if scenario_warning_minutes == 0 else "#FFF2D2"), ("#145747" if scenario_warning_minutes == 0 else "#805000")),
                 ("Breach exposure", f"{scenario_breach_minutes:,.0f} min", ("No breaches projected" if scenario_breach_minutes == 0 else _duration_label(scenario_breach_minutes)), ("#DDF3EB" if scenario_breach_minutes == 0 else "#FCE5E5"), ("#145747" if scenario_breach_minutes == 0 else "#922323")),
             ]
             _tile_html = ''.join(
@@ -7511,7 +7511,7 @@ elif nav_selection == "🚗 Scenario Analysis":
                 f'to <strong>{scenario_energy_kwh:,.1f} kWh</strong> ({_change_label(energy_change_pct)}) over the same window.</p>'
                 f'<p><strong>Capacity headroom:</strong> Remaining headroom changes from <strong>{base_headroom:.1f} kW</strong> '
                 f'to <strong>{scenario_headroom:.1f} kW</strong>. Warning exposure is {_duration_label(scenario_warning_minutes)} '
-                f'and breach exposure is {_duration_label(scenario_breach_minutes)} (cumulative, not necessarily continuous).</p>'
+                f'and breach exposure is {_duration_label(scenario_breach_minutes)} (cumulative, not necessarily continuous). Warning duration includes capacity-breach intervals; do not add the two durations.</p>'
                 '<p style="margin-bottom:0;"><strong>Interpretation:</strong> The planning-based forecast is derived from the saved '
                 'LSTM baseline, not a separately trained forecasting model. This comparison assesses operational impact, '
                 'not accuracy relative to other algorithms. Results are indicative and subject to forecast uncertainty.</p>'
@@ -9492,7 +9492,7 @@ elif nav_selection == "📜 Archive History":
     )
 
 elif nav_selection == "⚙️ Settings / Admin":
-    st.title("⚙️ Settings / Admin")
+    st.title("⚙️ Admin Settings")
     st.caption(
         "Manage depot thresholds, forecast display, and upload settings. Advanced model details are available below."
     )
@@ -9501,36 +9501,48 @@ elif nav_selection == "⚙️ Settings / Admin":
         st.success(st.session_state["settings_flash_message"])
         st.session_state["settings_flash_message"] = None
 
-    st.markdown(
-        f"""
-        <div style="
-            background:linear-gradient(135deg,#E8F3FF,#E8F8F4);
-            border:1px solid #B7D6EC;
-            border-radius:14px;
-            padding:14px 16px;
-            margin:8px 0 18px 0;">
-            <div style="font-size:.72rem;font-weight:800;color:#37627F;
-                        text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px;">
-                Currently Applied Settings
-            </div>
-            <div style="font-weight:750;color:#102A43;line-height:1.75;">
-                Organisation: {st.session_state.get('org_name', 'Optivolt Solutions Limited')}<br>
-                Forecast horizon: {int(st.session_state.get('forecast_horizon', 24))} hours ·
-                Chart height: {int(st.session_state.get('preferred_chart_height', 450))} px ·
-                Layout: {st.session_state.get('display_density', 'Compact')} ·
-                Theme: {st.session_state.get('display_theme', 'Optivolt Blue / Teal')}<br>
-                Minimum upload history: {int(st.session_state.get('min_upload_history_days', 28))} days ·
-                Uploaded-depot retraining: {int(st.session_state.get('retrain_epochs', LSTM_EPOCHS))} epochs /
-                batch {int(st.session_state.get('retrain_batch_size', LSTM_BATCH_SIZE))}
-<br>
-                Settings audit entries: {len(st.session_state.get('admin_change_log', []))}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # Admin-only presentation. Native widgets and callbacks remain unchanged.
+    st.markdown("""<style>
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stVerticalBlock"] {gap:.65rem!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] details {border:1px solid #c8d9eb!important;border-radius:13px!important;overflow:hidden;background:#fff!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] summary {background:#17385d!important;padding:.75rem 1rem!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] summary * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpanderDetails"] {padding:.85rem 1rem!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled) {background:#174b85!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #174b85!important;opacity:1!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled) * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:disabled {background:#e2e8f0!important;color:#475569!important;border:1px solid #94a3b8!important;opacity:1!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) button:disabled * {color:#475569!important;-webkit-text-fill-color:#475569!important;}
+    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stSlider"] [role="slider"] {background:#0f766e!important;}
+    .ov-admin-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:0 0 6px;}
+    .ov-admin-tile {background:#17385d;border-top:3px solid #28c3c6;border-radius:12px;padding:14px 16px;min-width:0;}
+    .ov-admin-tile * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
+    .ov-admin-tile small {display:block;font-size:.76rem;font-weight:600;}
+    .ov-admin-tile strong {display:block;font-size:1.35rem;margin-top:5px;overflow-wrap:anywhere;}
+    .ov-admin-heading {background:#e7eff9;border-left:4px solid #2563eb;border-radius:8px;padding:10px 14px;margin:8px 0 2px;font-size:1.08rem;font-weight:750;color:#17385d!important;}
+    .ov-admin-heading.ov-reset {background:#fff3df;border-left-color:#b45309;color:#78350f!important;}
+    </style>""", unsafe_allow_html=True)
 
-    st.subheader("Application Controls")
+    def _admin_heading(label, reset=False):
+        cls = "ov-admin-heading ov-reset" if reset else "ov-admin-heading"
+        st.markdown(f'<div class="{cls}">{_html_escape(label)}</div>', unsafe_allow_html=True)
+
+    def _admin_tiles(items):
+        tiles = ''.join(f'<div class="ov-admin-tile"><small>{_html_escape(str(label))}</small><strong>{_html_escape(str(value))}</strong></div>' for label, value in items)
+        st.markdown(f'<div class="ov-admin-summary">{tiles}</div>', unsafe_allow_html=True)
+
+    _admin_tiles([
+        ("Active depot", st.session_state["current_depot"]),
+        ("Grid capacity", f"{float(st.session_state['grid_limit']):.1f} kW"),
+        ("Warning threshold", f"{float(st.session_state['warn_threshold']):.1f} kW"),
+        ("Default forecast", f"{int(st.session_state.get('forecast_horizon', 24))} hours"),
+    ])
+    with st.expander("Currently applied settings"):
+        st.write("Organisation:", st.session_state.get("org_name", "Optivolt Solutions Limited"))
+        st.write("Display:", f"{st.session_state.get('preferred_chart_height', 450)} px · {st.session_state.get('display_density', 'Compact')} · {st.session_state.get('display_theme', 'Optivolt Blue / Teal')}")
+        st.write("Minimum upload history:", f"{st.session_state.get('min_upload_history_days', 28)} days")
+        st.write("Retraining defaults:", f"{st.session_state.get('retrain_epochs', LSTM_EPOCHS)} epochs / batch {st.session_state.get('retrain_batch_size', LSTM_BATCH_SIZE)}")
+        st.write("Settings audit entries:", len(st.session_state.get("admin_change_log", [])))
+    _admin_heading("Application Controls")
 
     # Organisation
     with st.expander("Organisation Settings", expanded=True):
@@ -9548,7 +9560,7 @@ elif nav_selection == "⚙️ Settings / Admin":
                 key="admin_portal_title",
             )
 
-        if st.button("Apply organisation settings", key="apply_org_settings"):
+        if st.button("Apply organisation settings", key="apply_org_settings", type="primary"):
             new_org_name = admin_org_name.strip() or "Optivolt Solutions Limited"
             new_portal_title = admin_portal_title.strip() or "Optivolt EV Depot Intelligence Portal"
 
@@ -9632,7 +9644,7 @@ elif nav_selection == "⚙️ Settings / Admin":
 
         if st.button(
             "Apply depot & alert settings",
-            key="apply_depot_alert_settings",
+            key="apply_depot_alert_settings", type="primary",
             disabled=not confirm_large_threshold_change,
         ):
             active_depot = st.session_state["current_depot"]
@@ -9869,8 +9881,7 @@ elif nav_selection == "⚙️ Settings / Admin":
             )
             st.rerun()
 
-    st.markdown("---")
-    st.subheader("Model and Administration Details")
+    _admin_heading("Model and Administration Details")
     with st.expander("Model training summary and performance details"):
 
         training_summary_rows = [
@@ -9903,7 +9914,7 @@ elif nav_selection == "⚙️ Settings / Admin":
     with st.expander("Full pipeline metadata (JSON)"):
         st.json(model_meta)
 
-    st.subheader("Read-Only Model Architecture")
+    _admin_heading("Read-Only Model Architecture")
     with st.expander("View model architecture and training defaults"):
         architecture_rows = [
             ("Input sequence", "96 × 1"),
@@ -9924,8 +9935,7 @@ elif nav_selection == "⚙️ Settings / Admin":
             "Editable retraining defaults above affect only future uploaded-depot retraining."
         )
 
-    st.markdown("---")
-    st.subheader("Model Management")
+    _admin_heading("Model Management")
     mm1, mm2 = st.columns(2)
     with mm1:
         if st.button("Clear forecast cache", use_container_width=True, key="clear_forecast_cache"):
@@ -9938,8 +9948,7 @@ elif nav_selection == "⚙️ Settings / Admin":
             st.session_state["active_uploaded_pipeline_depot"] = None
             st.toast("Model resources will reload on the next request.")
 
-    st.markdown("---")
-    st.subheader("Export Configuration")
+    _admin_heading("Export Configuration")
 
     admin_report_rows = [
         ("Organisation", st.session_state.get("org_name", "Optivolt Solutions Limited")),
@@ -10029,8 +10038,7 @@ elif nav_selection == "⚙️ Settings / Admin":
             key="download_admin_config_pdf",
         )
 
-    st.markdown("---")
-    st.subheader("Settings Audit Trail")
+    _admin_heading("Settings Audit Trail")
     st.caption(
         "Session-only record of changes made through Settings / Admin."
     )
@@ -10073,8 +10081,7 @@ elif nav_selection == "⚙️ Settings / Admin":
             "No Settings / Admin changes have been recorded in this session yet."
         )
 
-    st.markdown("---")
-    st.subheader("System Information")
+    _admin_heading("System Information")
     system_rows = [
         ("Application", st.session_state.get("portal_title", "Optivolt EV Depot Intelligence Portal")),
         ("Application version", "1.1"),
@@ -10085,10 +10092,10 @@ elif nav_selection == "⚙️ Settings / Admin":
         ("NumPy", np.__version__),
         ("Runtime platform", platform.system()),
     ]
-    _optivolt_styled_table(pd.DataFrame(system_rows, columns=["System Item", "Value"]))
+    with st.expander("Runtime versions and application details", expanded=False):
+        _optivolt_styled_table(pd.DataFrame(system_rows, columns=["System Item", "Value"]))
 
-    st.markdown("---")
-    st.subheader("Audit / Traceability")
+    _admin_heading("Audit / Traceability")
     uploaded_registry = st.session_state.get("uploaded_depots_registry", {})
     audit_rows = [
         ("Active depot", st.session_state["current_depot"]),
@@ -10100,10 +10107,10 @@ elif nav_selection == "⚙️ Settings / Admin":
         ("Uploaded depot records", str(len(uploaded_registry))),
         ("Data status", "Historical project dataset; not live telemetry"),
     ]
-    _optivolt_styled_table(pd.DataFrame(audit_rows, columns=["Audit Item", "Value"]))
+    with st.expander("Data provenance and model traceability", expanded=False):
+        _optivolt_styled_table(pd.DataFrame(audit_rows, columns=["Audit Item", "Value"]))
 
-    st.markdown("---")
-    st.subheader("Reset Controls")
+    _admin_heading("Reset Controls", reset=True)
     st.warning(
         "Reset controls affect the current application session. "
         "Built-in source data and model files are not deleted."
