@@ -6582,6 +6582,14 @@ elif nav_selection == "🚗 Scenario Analysis":
           stroke:#8EE8DE !important;
           opacity:1 !important;
         }
+        /* Planning slider contrast: include nested BaseWeb value labels. */
+        .st-key-ov_planning_growth [data-testid="stSlider"] div,
+        .st-key-ov_planning_growth [data-testid="stSlider"] span,
+        .st-key-ov_planning_flexibility [data-testid="stSlider"] div,
+        .st-key-ov_planning_flexibility [data-testid="stSlider"] span {
+          color:#FFFFFF !important;
+          -webkit-text-fill-color:#FFFFFF !important;
+        }
         /* Keep light input/select controls dark-on-light. */
         .st-key-ov_planning_growth input,
         .st-key-ov_planning_flexibility input,
@@ -7453,35 +7461,55 @@ elif nav_selection == "🚗 Scenario Analysis":
             )
             st.markdown(scenario_table_html, unsafe_allow_html=True)
 
-            # Optional interpretation: keep the comparison table visible by default.
-            with st.expander("Interpret these forecast results", expanded=False):
+            # Always-visible interpretation card; values come from the current scenario.
+            with st.container(key="ov_forecast_interpretation"):
                 peak_change_pct = (scenario_peak - base_peak) / base_peak * 100 if base_peak > 0 else None
                 energy_change_pct = energy_delta / base_energy_kwh * 100 if base_energy_kwh > 0 else None
-                peak_phrase = (
-                    f"{abs(peak_change_pct):.1f}% {'higher' if peak_change_pct >= 0 else 'lower'}"
-                    if peak_change_pct is not None else "different"
-                )
-                energy_phrase = (
-                    f"{abs(energy_change_pct):.1f}% {'more' if energy_change_pct >= 0 else 'less'}"
-                    if energy_change_pct is not None else "a different amount of"
+                def _change_label(value):
+                    if value is None:
+                        return "Baseline is zero"
+                    if abs(value) < 0.05:
+                        return "No material change"
+                    return f"{abs(value):.1f}% {'higher' if value > 0 else 'lower'}"
+                def _duration_label(minutes):
+                    hours, mins = divmod(int(round(minutes)), 60)
+                    return f"{hours} h {mins:02d} min"
+                _tiles = [
+                    ("Peak demand", f"{scenario_peak:.1f} kW", _change_label(peak_change_pct), "#E1EDFC", "#153C69"),
+                    ("Energy (total)", f"{scenario_energy_kwh:,.1f} kWh", _change_label(energy_change_pct), "#DDF3EB", "#145747"),
+                    ("Warning exposure", f"{scenario_warning_minutes:,.0f} min", _duration_label(scenario_warning_minutes), "#FFF2D2", "#805000"),
+                    ("Breach exposure", f"{scenario_breach_minutes:,.0f} min", _duration_label(scenario_breach_minutes), "#FCE5E5", "#922323"),
+                ]
+                _tile_html = ''.join(
+                    f'<div style="background:{bg};color:{fg};border-radius:12px;padding:16px;min-width:0;">'
+                    f'<div style="font-weight:600;font-size:.9rem;">{label}</div>'
+                    f'<div style="font-weight:800;font-size:1.45rem;overflow-wrap:anywhere;">{value}</div>'
+                    f'<div style="font-size:.85rem;font-weight:600;">{detail}</div></div>'
+                    for label, value, detail, bg, fg in _tiles
                 )
                 st.markdown(
-                    f"**Peak demand:** The LSTM baseline peaks at **{base_peak:.1f} kW**, "
-                    f"while the planning-based forecast peaks at **{scenario_peak:.1f} kW** "
-                    f"({peak_phrase}). "
-                    f"The baseline peak occurs at **{base_peak_time:%d %b %Y, %H:%M}** "
-                    f"and the planning-based peak at **{planning_peak_time:%d %b %Y, %H:%M}**.\n\n"
-                    f"**Energy:** Total forecast demand changes from **{base_energy_kwh:.1f} kWh** "
-                    f"to **{scenario_energy_kwh:.1f} kWh**, representing {energy_phrase} energy "
-                    f"over the same forecast window.\n\n"
-                    f"**Capacity headroom:** Remaining headroom changes from **{base_headroom:.1f} kW** "
-                    f"to **{scenario_headroom:.1f} kW**. "
-                    f"The planning scenario has **{scenario_warning_minutes:.0f} minutes** of warning "
-                    f"exposure and **{scenario_breach_minutes:.0f} minutes** of capacity-breach exposure.\n\n"
-                    "**Interpretation:** The planning-based forecast is a scenario derived from "
-                    "the saved LSTM baseline, not a separately trained forecasting model. "
-                    "This comparison assesses operational impact; it does not establish "
-                    "LSTM accuracy relative to other algorithms."
+                    '<div style="border:1px solid #B8D1ED;border-radius:16px;overflow:hidden;'
+                    'background:#F5F8FC;box-shadow:0 6px 18px rgba(16,43,80,.09);margin:16px 0;">'
+                    '<div style="background:#173D69;color:#FFFFFF;font-size:1.3rem;font-weight:800;padding:16px 20px;">'
+                    'Forecast Results Interpretation</div>'
+                    '<div style="padding:16px;">'
+                    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;">'
+                    + _tile_html + '</div>'
+                    '<div style="margin-top:14px;background:#FFFFFF;color:#102B50;border:1px solid #D4E0ED;'
+                    'border-radius:12px;padding:16px;line-height:1.65;">'
+                    f'<p><strong>Peak demand:</strong> The LSTM baseline peaks at <strong>{base_peak:.1f} kW</strong>, '
+                    f'while the planning-based forecast peaks at <strong>{scenario_peak:.1f} kW</strong> '
+                    f'({_change_label(peak_change_pct)}). Baseline peak: <strong>{base_peak_time:%d %b %Y, %H:%M}</strong>; '
+                    f'planning peak: <strong>{planning_peak_time:%d %b %Y, %H:%M}</strong>.</p>'
+                    f'<p><strong>Energy:</strong> Forecast energy changes from <strong>{base_energy_kwh:,.1f} kWh</strong> '
+                    f'to <strong>{scenario_energy_kwh:,.1f} kWh</strong> ({_change_label(energy_change_pct)}) over the same window.</p>'
+                    f'<p><strong>Capacity headroom:</strong> Remaining headroom changes from <strong>{base_headroom:.1f} kW</strong> '
+                    f'to <strong>{scenario_headroom:.1f} kW</strong>. Warning exposure is {_duration_label(scenario_warning_minutes)} '
+                    f'and breach exposure is {_duration_label(scenario_breach_minutes)} (cumulative, not necessarily continuous).</p>'
+                    '<p style="margin-bottom:0;"><strong>Interpretation:</strong> The planning-based forecast is derived from the saved '
+                    'LSTM baseline, not a separately trained forecasting model. This comparison assesses operational impact, '
+                    'not accuracy relative to other algorithms. Results are indicative and subject to forecast uncertainty.</p>'
+                    '</div></div></div>', unsafe_allow_html=True,
                 )
                 if scenario_headroom < 0:
                     st.warning(f"**Planning action:** The adjusted scenario exceeds the configured planning capacity "
