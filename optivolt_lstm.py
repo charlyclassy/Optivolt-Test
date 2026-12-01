@@ -6201,43 +6201,70 @@ elif nav_selection == "🚗 Scenario Analysis":
 
     if not _model_ready:
         st.warning(f"No usable LSTM baseline for {_planning_depot}. Choose a compatible saved model above or train a model for this depot. Forecast generation must remain disabled until inputs are valid.")
-    st.markdown("### Step 1 — Generate LSTM baseline demand forecast")
-    st.caption("Predict future demand from the saved LSTM and historical depot readings, "
-               "before applying any fleet-growth or charging-management changes. No model retraining occurs.")
-    st.caption("For 7–30 day horizons, Optivolt uses the previous 60 days of depot readings to build a weekday/time-of-day demand profile alongside the saved LSTM.")
-    _time_choices = [f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in (0, 15, 30, 45)]
-    _duration_label = st.radio(
-        "Forecast duration",
-        ["24 hours", "48 hours", "72 hours", "7 days", "14 days", "30 days", "Custom date range"],
-        index=2, horizontal=True, key="planning_duration_choice",
-        help="Choose a quick duration or specify a custom end date and time.",
-    )
-    _date_col1, _time_col1 = st.columns([2, 1])
-    with _date_col1:
-        _start_day = st.date_input("Forecast From — date", value=_default_start.date(), key="planning_from_date")
-    with _time_col1:
-        _start_clock = st.selectbox("From — time", _time_choices,
-            index=_time_choices.index(_default_start.strftime("%H:%M")), key="planning_from_clock")
-    _period_start = pd.Timestamp(f"{_start_day} {_start_clock}")
-    if _duration_label == "Custom date range":
-        _date_col2, _time_col2 = st.columns([2, 1])
-        with _date_col2:
-            _end_day = st.date_input("Forecast To — date", value=_default_end.date(), key="planning_to_date")
-        with _time_col2:
-            _end_clock = st.selectbox("To — time", _time_choices,
-                index=_time_choices.index(_default_end.strftime("%H:%M")), key="planning_to_clock")
-        _period_end = pd.Timestamp(f"{_end_day} {_end_clock}")
-    else:
-        _duration_hours = int(_duration_label.split()[0]) * (24 if "days" in _duration_label else 1)
-        _period_end = _period_start + pd.Timedelta(hours=_duration_hours)
-        st.caption(f"Forecast To: {_period_end:%d %b %Y, %H:%M} (end exclusive)")
+    st.markdown("""<style>
+    .st-key-ov_baseline_config {background:#edf3fa;border:1px solid #c9d9ec;border-radius:16px;padding:16px;}
+    .ov-baseline-header {background:linear-gradient(110deg,#17365b,#245a86);border-radius:12px;padding:16px 20px;margin-bottom:4px;}
+    .ov-baseline-header h3,.ov-baseline-header p {color:#fff!important;-webkit-text-fill-color:#fff!important;margin:0!important;}
+    .ov-baseline-header p {font-size:14px;margin-top:5px!important;}
+    .ov-window-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+    .ov-window-grid>div {background:#fff;border:1px solid #c9d9ec;border-radius:12px;padding:12px 16px;}
+    .ov-window-grid small {display:block;color:#435b75!important;font-size:12px;font-weight:600;}
+    .ov-window-grid strong {display:block;color:#17365b!important;font-size:19px;margin:4px 0;}
+    .st-key-ov_baseline_config [role=radiogroup] {gap:8px;flex-wrap:wrap;}
+    .st-key-ov_baseline_config [role=radiogroup] label {background:#fff;border:1px solid #b9cce4;border-radius:9px;padding:8px 12px;}
+    .st-key-ov_baseline_config [role=radiogroup] label:has(input:checked) {background:#dbeaff;border-color:#1956ac;}
+    .st-key-ov_baseline_config [role=radiogroup] label p {color:#17365b!important;}
+    .st-key-ov_baseline_config button[kind=primary] {background:linear-gradient(100deg,#1956ac,#07877f)!important;color:white!important;}
+    .st-key-ov_baseline_config button[kind=primary] * {color:white!important;-webkit-text-fill-color:white!important;}
+    @media(max-width:600px){.ov-window-grid{grid-template-columns:1fr;}}
+    </style>""", unsafe_allow_html=True)
+    with st.container(key="ov_baseline_config"):
+        st.markdown("""<div class="ov-baseline-header"><h3>Step 1 — Baseline Demand Forecast</h3><p>Establish electricity demand before applying fleet growth scenarios.</p></div>""", unsafe_allow_html=True)
+        _time_choices = [f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in (0, 15, 30, 45)]
+        _duration_label = st.radio(
+            "Forecast duration",
+            ["24 hours", "48 hours", "72 hours", "7 days", "14 days", "30 days", "Custom date range"],
+            index=2, horizontal=True, key="planning_duration_choice",
+            help="Choose a quick duration or specify a custom end date and time.",
+        )
+        _date_col1, _time_col1 = st.columns([2, 1])
+        with _date_col1:
+            _start_day = st.date_input("Forecast From — date", value=_default_start.date(), key="planning_from_date")
+        with _time_col1:
+            _start_clock = st.selectbox("From — time", _time_choices,
+                index=_time_choices.index(_default_start.strftime("%H:%M")), key="planning_from_clock")
+        _period_start = pd.Timestamp(f"{_start_day} {_start_clock}")
+        if _duration_label == "Custom date range":
+            _date_col2, _time_col2 = st.columns([2, 1])
+            with _date_col2:
+                _end_day = st.date_input("Forecast To — date", value=_default_end.date(), key="planning_to_date")
+            with _time_col2:
+                _end_clock = st.selectbox("To — time", _time_choices,
+                    index=_time_choices.index(_default_end.strftime("%H:%M")), key="planning_to_clock")
+            _period_end = pd.Timestamp(f"{_end_day} {_end_clock}")
+        else:
+            _duration_hours = int(_duration_label.split()[0]) * (24 if "days" in _duration_label else 1)
+            _period_end = _period_start + pd.Timedelta(hours=_duration_hours)
 
-    _steps = int((_period_end - _period_start) / pd.Timedelta(minutes=SAMPLING_MINUTES))
-    if _steps < 1 or _steps > 2880:
-        st.error("Choose a forecast period greater than zero and no longer than 30 days.")
-        st.stop()
-    _requested_times = pd.date_range(_period_start, periods=_steps, freq=f"{SAMPLING_MINUTES}min")
-    st.caption(f"{_steps} readings at 15-minute intervals · {_steps / STEPS_PER_HOUR:g} hours")
+
+        _steps = int((_period_end - _period_start) / pd.Timedelta(minutes=SAMPLING_MINUTES))
+        if _steps < 1 or _steps > 2880:
+            st.error("Choose a forecast period greater than zero and no longer than 30 days.")
+            st.stop()
+        _requested_times = pd.date_range(_period_start, periods=_steps, freq=f"{SAMPLING_MINUTES}min")
+        _window_hours = _steps / STEPS_PER_HOUR
+        _window_duration = f"{_window_hours / 24:g} days" if _window_hours >= 24 and _window_hours % 24 == 0 else f"{_window_hours:g} hours"
+        st.markdown(f"""<div class="ov-window-grid">
+        <div><small>FORECAST START</small><strong>{_period_start:%d %b %Y · %H:%M}</strong></div>
+        <div><small>FORECAST END (EXCLUSIVE)</small><strong>{_period_end:%d %b %Y · %H:%M}</strong></div>
+        <div><small>DURATION</small><strong>{_window_duration}</strong></div>
+        <div><small>PREDICTION INTERVALS</small><strong>{_steps:,}</strong><small>15-minute resolution</small></div>
+        </div>""", unsafe_allow_html=True)
+        with st.expander("Forecast methodology"):
+            st.write("Uses saved LSTM and historical depot readings before fleet growth or charging-management changes. No retraining occurs.")
+            st.write("For horizons beyond 72 hours, the forecast uses historical weekday and time-of-day profiles from the previous 60 days alongside the saved LSTM.")
+        _generate_baseline = st.button("Generate Baseline Demand Forecast", type="primary", key="planning_generate_baseline", disabled=not _model_ready, use_container_width=True)
+
 
     planning_threshold = float(st.session_state["grid_limit"])
     warning_threshold = float(st.session_state["warn_threshold"])
@@ -6264,7 +6291,7 @@ elif nav_selection == "🚗 Scenario Analysis":
     )
     _planning_key = (_planning_depot, _planning_model_source, _planning_model_stamp,
                      _planning_history_hash, _period_start.isoformat(), _period_end.isoformat())
-    if st.button("Generate LSTM baseline demand forecast", type="primary", key="planning_generate_baseline", disabled=not _model_ready):
+    if _generate_baseline:
         try:
             # Prefer a matching weekday, but do not require a complete calendar
             # day: the LSTM needs 96 *consecutive* 15-minute observations.
