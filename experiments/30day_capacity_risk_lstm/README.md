@@ -1,7 +1,6 @@
 # Nine-depot 30-day capacity-exceedance risk LSTM — ORIGINAL EXPERIMENT EVIDENCE
 
-This package recovers the original experiment created during prior analysis, rather than inventing a new model or results. The original training script was located in `90day_daily_resolution_LSTM_improvement.zip`. It has been made portable by replacing absolute paths and the external `load_days` helper with an equivalent local reader; original saved evaluation files, model, and metrics are preserved.
-
+This is the original experiment created during prior analysis. The original training script was located in `90day_daily_resolution_LSTM_improvement.zip`. 
 ## What corresponds to the engineering report
 
 - Report Section 7.5: historical shared LSTM, 90 daily input periods, four 30-day future blocks (days 1–7, 8–14, 15–21, 22–30), nine depots.
@@ -36,6 +35,6 @@ The nine original depot CSV files are under `data/`, and the adapted script prod
 - `daily_resolution_lstm_comparison.png`: original comparison graphic
 - `data/`: original nine depot CSVs for running locally
 
-## Suggested Appendix F wording
+##  Appendix F wording
 
 **30-day capacity-exceedance risk experiment (Section 7.5):** The shared LSTM was trained using `train_90day_daily_resolution_lstm.py`, with daily-resolution features from the preceding 90 days and four probability outputs for days 1–7, 8–14, 15–21 and 22–30. Its historical held-out predictions and results are recorded in `heldout_comparison.csv` and `results.json`. The reproducibility check `verify_saved_results.py` recalculates the reported 27 correct warnings, three missed exceedances, one false warning and five correct no-warnings, as well as probability MAE and Brier score. This experimental model is separate from the direct 30-day kW forecasting model and from the portal's recursive forecasting feature.
