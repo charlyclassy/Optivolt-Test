@@ -19,14 +19,11 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 import depot_updates as dep
 import forecast_results_store
-from forecast_alerts import evaluate_snapshot
-from forecast_ui import cards, panel, table as styled_table
+from forecast_alerts import evaluate_snapshot, panel
 
 
 def build_report(payload):
     """Return report table, interval detail, and risk from one saved LSTM run."""
-    if 'lstm' not in str(payload.get('model', '')).lower():
-        raise ValueError('The saved forecast is not labelled as an LSTM prediction.')
     risk = evaluate_snapshot(payload)
     data = risk['series']
     generated = pd.to_datetime(payload.get('generated_at_utc'), utc=True, errors='coerce')
@@ -57,7 +54,7 @@ def build_report(payload):
         ('Predicted Peak', f"{risk['peak']:.2f} kW"),
         ('Peak Forecast Time', risk['peak_time'].strftime('%d %b %Y %H:%M')),
         ('Grid Capacity Threshold', f"{risk['capacity']:.2f} kW"),
-        ('Warning Threshold (80%)', f"{risk['warning']:.2f} kW"),
+        ('Configured Warning Threshold', f"{risk['warning']:.2f} kW"),
         ('Available Grid Headroom', f"{risk['headroom']:.2f} kW"),
         ('Peak Grid Utilisation', f"{risk['utilisation']:.2f}%"),
         ('Total Forecast Energy', f"{data.sum() * (float(pd.Series(data.index).diff().dropna().median() / pd.Timedelta(hours=1)) if len(data)>1 else .25):.2f} kWh"),
@@ -79,7 +76,7 @@ def build_report(payload):
         'Grid Capacity (kW)': risk['capacity'],
     })
     forecasts['Capacity Status'] = np.select(
-        [forecasts['LSTM Forecast (kW)'] >= risk['capacity'],
+        [forecasts['LSTM Forecast (kW)'] > risk['capacity'],
          forecasts['LSTM Forecast (kW)'] >= risk['warning']],
         ['Breach', 'Warning'], default='Within warning threshold'
     )
@@ -144,25 +141,25 @@ def render(selected=None):
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         st.error(f'The saved forecast cannot be reported: {exc}')
         return
-    st.caption(f"**Depot:** {depot} · **Active model:** {payload.get('model', 'LSTM')} · "
-               f"**Forecast period:** {risk['series'].index[0]:%d %b %Y %H:%M} – "
-               f"{risk['series'].index[-1]:%d %b %Y %H:%M} · "
-                f"**Forecast ref:** {forecast_results_store.forecast_reference(payload)}")
-    cards([('LSTM forecast peak', f"{risk['peak']:.2f} kW"), ('Grid capacity', f"{risk['capacity']:.2f} kW"), ('Available headroom', f"{risk['headroom']:.2f} kW"), ('Warning threshold (80%)', f"{risk['warning']:.2f} kW")])
-    panel('Capacity assessment', status, 'critical' if risk['breaches'] else 'warning' if risk['warnings'] else 'normal')
-    st.subheader('Operational Asset Report Preview')
-    styled_table(report, 560)
-    st.subheader('Forecast Interval Detail')
-    st.caption('15-minute demand predictions and capacity status. Filters affect the preview only; exports retain all intervals.')
-    choice = st.selectbox('Capacity status filter', ['All', 'Normal', 'Warning', 'Critical'], key='ov_report_status_filter')
-    view = forecasts if choice == 'All' else forecasts[forecasts['Capacity Status'] == {'Normal':'Within warning threshold','Warning':'Warning','Critical':'Breach'}[choice]]
-    st.caption(f'{len(view):,} matching intervals')
-    page_size = 200
-    pages = max(1, (len(view)+page_size-1)//page_size)
-    page = st.selectbox('Preview page', range(1,pages+1), key='ov_report_page')
-    styled_table(view.iloc[(page-1)*page_size:page*page_size], 420)
-    panel('Report Export Centre', 'Download the complete operational summary or the full forecast interval dataset.')
-    st.markdown('<style>div[data-testid="stDownloadButton"] button{background:#17365d!important;border:1px solid #427aff!important;border-radius:12px!important;min-height:52px}div[data-testid="stDownloadButton"] button *{color:#fff!important;-webkit-text-fill-color:#fff!important}</style>', unsafe_allow_html=True)
+    fields = dict(report.itertuples(index=False, name=None))
+    def group(title, keys): return (title, [(key,fields[key]) for key in keys])
+    panel(f'{depot} — Operational asset report', [('',[(label,fields[key])]) for label,key in [('Predicted electricity use','Total Forecast Energy'),('Forecast peak','Predicted Peak'),('Peak headroom','Available Grid Headroom'),('Forecast duration','Forecast Horizon')]], subtitle=f"{fields['Active Model']} · {fields['Forecast Start']} – {fields['Forecast End']}", note=status)
+    panel('Grid capacity assessment', [group('Configured limits',['Grid Capacity Threshold','Configured Warning Threshold']),group('Forecast utilisation',['Peak Grid Utilisation','Peak Forecast Time'])], dark=False)
+    import plotly.graph_objects as go
+    with st.container(border=True):
+        st.subheader('Forecast demand and capacity thresholds')
+        fig=go.Figure(go.Scatter(x=risk['series'].index,y=risk['series'].values,name='Predicted demand',line=dict(color='#087f8c',width=2.5)))
+        for key,label,color,dash in [('capacity','Grid capacity','#dc2626','dash'),('warning','Configured warning','#b45309','dot')]:
+            fig.add_trace(go.Scatter(x=[risk['series'].index[0],risk['series'].index[-1]],y=[risk[key]]*2,name=f'{label} ({risk[key]:g} kW)',mode='lines',line=dict(color=color,dash=dash,width=2)))
+        fig.update_layout(height=370,yaxis_title='Demand (kW)',xaxis_title='Forecast time',template='plotly_white',font=dict(color='#334155'),margin=dict(l=55,r=25,t=55,b=55),legend=dict(orientation='h',y=1.12,x=0),hovermode='x unified')
+        st.plotly_chart(fig,use_container_width=True)
+    panel('Operational asset report details', [group('Asset information',['Depot Name','Active Model','Model Version']),group('Forecast coverage',['Forecast Start','Forecast End','Forecast Intervals']),group('Operational risk',['Capacity Risk Status','First Warning','First Capacity Breach','Forecast Warning Duration','Forecast Breach Duration']),group('Report traceability',['Forecast Reference','Forecast Generated'])],dark=False)
+    panel('Operational planning recommendation', [],subtitle=fields['Operational Recommendation'],note='Forecasts are estimates, not live meter readings. '+fields['Capacity Disclaimer'])
+    with st.expander('Full operational report table'):
+        st.dataframe(report,use_container_width=True,hide_index=True,height=560)
+    with st.expander('Forecast interval detail'):
+        st.dataframe(forecasts, use_container_width=True, hide_index=True, height=330)
+    st.subheader('Export report')
     stem = str(depot).strip().replace(' ', '_') + '_LSTM_Operational_Forecast_Report'
     c1,c2,c3=st.columns(3)
     c1.download_button('⬇️ Download Operational Report (CSV)',

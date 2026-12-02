@@ -3745,6 +3745,8 @@ div[data-baseweb="select"] > div {
 </style>
 """, unsafe_allow_html=True)
 
+st.markdown('<style>\n/* Optivolt accessible action controls; scoped to actual action widgets. */\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled):not([aria-disabled="true"]):is(#ov-contrast-override,button),\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled):not([aria-disabled="true"]):is(#ov-contrast-override,button) * {\n color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;text-shadow:none!important;\n}\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled):not([aria-disabled="true"]):is(#ov-contrast-override,button) {\n background:#174b85!important;background-image:none!important;border:1px solid #174b85!important;filter:none!important;\n}\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:is(:disabled,[aria-disabled="true"]):is(#ov-contrast-override,button),\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:is(:disabled,[aria-disabled="true"]):is(#ov-contrast-override,button) * {\n color:#334155!important;-webkit-text-fill-color:#334155!important;opacity:1!important;text-shadow:none!important;\n}\n[data-testid="stApp"] :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:is(:disabled,[aria-disabled="true"]):is(#ov-contrast-override,button) {\n background:#e2e8f0!important;background-image:none!important;border:1px solid #94a3b8!important;filter:none!important;box-shadow:none!important;\n}\n[data-testid="stApp"] .ov-model-summary:is(#ov-contrast-override,.ov-model-summary),\n[data-testid="stApp"] .ov-model-summary:is(#ov-contrast-override,.ov-model-summary) * {color:#f7faff!important;-webkit-text-fill-color:#f7faff!important;opacity:1!important;}\n[data-testid="stApp"] .ov-model-summary:is(#ov-contrast-override,.ov-model-summary) {background:#17365d!important;}\n[data-testid="stApp"] .ov-model-summary:is(#ov-contrast-override,.ov-model-summary) > div:nth-child(3) {background:#21466f!important;}\n[data-testid="stApp"] .ov-model-summary:is(#ov-contrast-override,.ov-model-summary) > div:nth-child(4) {color:#ffd28a!important;-webkit-text-fill-color:#ffd28a!important;}\n</style>', unsafe_allow_html=True)
+
 # Authentication is enforced by the unified entry point before this module runs.
 if not st.session_state.get("user") or not st.session_state.get("authenticated"):
     st.error("Sign in through the main Optivolt workspace.")
@@ -6094,6 +6096,14 @@ elif nav_selection == "🚗 Scenario Analysis":
     # Forecast dates are independently editable, but default to the last period
     # selected in Demand Prediction when it is available.
     _planning_depot = st.session_state.get("current_depot")
+    # Read the same saved thresholds as Demand Prediction, not a forecast snapshot.
+    from depot_updates import configured_thresholds as _configured_thresholds
+    try:
+        st.session_state["grid_limit"], st.session_state["warn_threshold"] = _configured_thresholds(_planning_depot)
+    except (ValueError, OSError) as exc:
+        st.error(f"Check Depot Setup: {exc}")
+        st.stop()
+
     try:
         import forecast_results_store as _planning_forecast_store
         _planning_payload = _planning_forecast_store.load(_planning_depot) if _planning_depot else None
@@ -6202,31 +6212,40 @@ elif nav_selection == "🚗 Scenario Analysis":
     if not _model_ready:
         st.warning(f"No usable LSTM baseline for {_planning_depot}. Choose a compatible saved model above or train a model for this depot. Forecast generation must remain disabled until inputs are valid.")
     st.markdown("""<style>
-    .st-key-ov_baseline_config {background:#edf3fa;border:1px solid #c9d9ec;border-radius:16px;padding:16px;}
-    .ov-baseline-header {background:linear-gradient(110deg,#17365b,#245a86);border-radius:12px;padding:16px 20px;margin-bottom:4px;}
-    .ov-baseline-header h3,.ov-baseline-header p {color:#fff!important;-webkit-text-fill-color:#fff!important;margin:0!important;}
-    .ov-baseline-header p {font-size:14px;margin-top:5px!important;}
-    .ov-window-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-    .ov-window-grid>div {background:#fff;border:1px solid #c9d9ec;border-radius:12px;padding:12px 16px;}
-    .ov-window-grid small {display:block;color:#435b75!important;font-size:12px;font-weight:600;}
-    .ov-window-grid strong {display:block;color:#17365b!important;font-size:19px;margin:4px 0;}
-    .st-key-ov_baseline_config [role=radiogroup] {gap:8px;flex-wrap:wrap;}
-    .st-key-ov_baseline_config [role=radiogroup] label {background:#fff;border:1px solid #b9cce4;border-radius:9px;padding:8px 12px;}
-    .st-key-ov_baseline_config [role=radiogroup] label:has(input:checked) {background:#dbeaff;border-color:#1956ac;}
-    .st-key-ov_baseline_config [role=radiogroup] label p {color:#17365b!important;}
-    .st-key-ov_baseline_config button[kind=primary] {background:linear-gradient(100deg,#1956ac,#07877f)!important;color:white!important;}
-    .st-key-ov_baseline_config button[kind=primary] * {color:white!important;-webkit-text-fill-color:white!important;}
-    @media(max-width:600px){.ov-window-grid{grid-template-columns:1fr;}}
+    .st-key-ov_baseline_config {background:#10294b !important;border:1px solid #315578 !important;border-radius:18px !important;padding:22px !important;}
+    .st-key-ov_baseline_config [data-testid="stMarkdownContainer"] :is(p,h3,span),
+    .st-key-ov_baseline_config [data-testid="stCaptionContainer"] *,
+    .st-key-ov_baseline_config [data-testid="stWidgetLabel"] *,
+    .st-key-ov_baseline_config [data-testid="stRadio"] label * {color:#e5efff !important;-webkit-text-fill-color:#e5efff !important;}
+    .st-key-ov_baseline_config [data-testid="stMarkdownContainer"] h3 {color:#8ce3da !important;-webkit-text-fill-color:#8ce3da !important;}
+    .st-key-ov_baseline_config [data-testid="stWidgetLabel"] svg,
+    .st-key-ov_baseline_config [data-testid="stTooltipIcon"] svg {color:#8ce3da !important;fill:currentColor !important;}
+    .st-key-ov_baseline_config [data-testid="stMetric"] {background:#1c4068;border-radius:12px;padding:14px;}
+    .st-key-ov_baseline_config [data-testid="stMetricLabel"] * {color:#cbdcf0 !important;-webkit-text-fill-color:#cbdcf0 !important;}
+    .st-key-ov_baseline_config [data-testid="stMetricValue"] * {color:#8ce3da !important;-webkit-text-fill-color:#8ce3da !important;}
+    .st-key-ov_baseline_config input,.st-key-ov_baseline_config [data-baseweb="select"] * {color:#17365d !important;-webkit-text-fill-color:#17365d !important;}
+    .st-key-ov_baseline_config [data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {color:#17365d !important;-webkit-text-fill-color:#17365d !important;}
+    .st-key-ov_baseline_config button[kind="primary"] * {color:white !important;-webkit-text-fill-color:white !important;}
     </style>""", unsafe_allow_html=True)
     with st.container(key="ov_baseline_config"):
-        st.markdown("""<div class="ov-baseline-header"><h3>Step 1 — Baseline Demand Forecast</h3><p>Establish electricity demand before applying fleet growth scenarios.</p></div>""", unsafe_allow_html=True)
+        st.markdown("### Step 1 — LSTM Baseline Demand Forecast")
+        from streamlit.components.v1 import html as _baseline_intro_frame
+        _baseline_intro_frame(
+            '<!doctype html><html><head><style>html,body{margin:0;background:#10294b !important;}'
+            'body p{margin:0;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;'
+            'font:16px/1.5 Arial,sans-serif;}</style></head><body>'
+            '<p>Generate an electricity demand forecast before applying fleet growth and charging-management scenarios. No model retraining occurs.</p></body></html>',
+            height=64, scrolling=False)
         _time_choices = [f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in (0, 15, 30, 45)]
         _duration_label = st.radio(
             "Forecast duration",
             ["24 hours", "48 hours", "72 hours", "7 days", "14 days", "30 days", "Custom date range"],
             index=2, horizontal=True, key="planning_duration_choice",
-            help="Choose a quick duration or specify a custom end date and time.",
+
         )
+        _baseline_intro_frame(
+            '<html><body style="margin:0;background:#10294b"><p style="margin:0;color:#e5efff !important;-webkit-text-fill-color:#e5efff !important;font:14px/1.4 Arial,sans-serif">Choose a quick duration or select Custom date range to specify an end date and time.</p></body></html>',
+            height=44, scrolling=False)
         _date_col1, _time_col1 = st.columns([2, 1])
         with _date_col1:
             _start_day = st.date_input("Forecast From — date", value=_default_start.date(), key="planning_from_date")
@@ -6252,114 +6271,128 @@ elif nav_selection == "🚗 Scenario Analysis":
             st.error("Choose a forecast period greater than zero and no longer than 30 days.")
             st.stop()
         _requested_times = pd.date_range(_period_start, periods=_steps, freq=f"{SAMPLING_MINUTES}min")
-        _window_hours = _steps / STEPS_PER_HOUR
-        _window_duration = f"{_window_hours / 24:g} days" if _window_hours >= 24 and _window_hours % 24 == 0 else f"{_window_hours:g} hours"
-        st.markdown(f"""<div class="ov-window-grid">
-        <div><small>FORECAST START</small><strong>{_period_start:%d %b %Y · %H:%M}</strong></div>
-        <div><small>FORECAST END (EXCLUSIVE)</small><strong>{_period_end:%d %b %Y · %H:%M}</strong></div>
-        <div><small>DURATION</small><strong>{_window_duration}</strong></div>
-        <div><small>PREDICTION INTERVALS</small><strong>{_steps:,}</strong><small>15-minute resolution</small></div>
-        </div>""", unsafe_allow_html=True)
-        with st.expander("Forecast methodology"):
-            st.write("Uses saved LSTM and historical depot readings before fleet growth or charging-management changes. No retraining occurs.")
-            st.write("For horizons beyond 72 hours, the forecast uses historical weekday and time-of-day profiles from the previous 60 days alongside the saved LSTM.")
-        _generate_baseline = st.button("Generate Baseline Demand Forecast", type="primary", key="planning_generate_baseline", disabled=not _model_ready, use_container_width=True)
+        from streamlit.components.v1 import html as _baseline_frame
+        _hours = _steps / STEPS_PER_HOUR
+        _horizon_display = f"{_hours / 24:g} days" if _hours >= 24 and _hours % 24 == 0 else f"{_hours:g} hours"
+        _baseline_tiles = "".join(
+            f'<div class="tile"><div class="label">{label}</div><strong>{value}</strong></div>'
+            for label, value in (("Forecast duration", _horizon_display),
+                                 ("Forecast intervals", f"{_steps:,}"),
+                                 ("Interval resolution", f"{SAMPLING_MINUTES} min")))
+        _baseline_frame(
+            '<style>body{margin:0;font:16px Arial,sans-serif;color:#fff;background:#10294b}'
+            '.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}'
+            '.tile{background:#1c4068;border:1px solid #41658d;border-radius:12px;padding:14px;min-width:0}'
+            '.label{color:#d5e4f5;font-size:13px;margin-bottom:8px}strong{color:#8ce3da;font-size:24px}'
+            '.dates{color:#e5efff;line-height:1.5;margin-top:12px;font-size:14px}'
+            '</style><div class="tiles">' + _baseline_tiles + '</div>'
+            f'<div class="dates">Forecast starts: {_period_start:%d %b %Y, %H:%M}<br>'
+            f'Forecast ends: {_period_end:%d %b %Y, %H:%M} (end exclusive)</div>',
+            height=165, scrolling=True)
 
+        planning_threshold = float(st.session_state["grid_limit"])
+        warning_threshold = float(st.session_state["warn_threshold"])
+        _saved_valid = False
+        if _planning_payload:
+            try:
+                _candidate_times = pd.DatetimeIndex(pd.to_datetime(_planning_payload["timestamps"]))
+                _candidate_values = np.asarray(_planning_payload["demand_kw"], dtype=float)
+                _saved_valid = (len(_candidate_values) == len(_requested_times)
+                    and bool(np.all(np.isfinite(_candidate_values)))
+                    and _candidate_times.equals(_requested_times))
+            except (KeyError, ValueError, TypeError):
+                _saved_valid = False
 
-    planning_threshold = float(st.session_state["grid_limit"])
-    warning_threshold = float(st.session_state["warn_threshold"])
-    _saved_valid = False
-    if _planning_payload:
-        try:
-            _candidate_times = pd.DatetimeIndex(pd.to_datetime(_planning_payload["timestamps"]))
-            _candidate_values = np.asarray(_planning_payload["demand_kw"], dtype=float)
-            _saved_valid = (len(_candidate_values) == len(_requested_times)
-                and bool(np.all(np.isfinite(_candidate_values)))
-                and _candidate_times.equals(_requested_times))
-        except (KeyError, ValueError, TypeError):
-            _saved_valid = False
+        _planning_cache = st.session_state.setdefault("planning_generated_baselines", {})
+        _planning_history_hash = hashlib.sha256(
+            pd.util.hash_pandas_object(_source_history, index=True).values.tobytes()
+        ).hexdigest()[:16]
+        _planning_model_source = _borrowed_from or _planning_depot
+        _planning_model_file = MODEL_DIR / f"{_model_slug(_planning_model_source)}.keras"
+        _planning_model_stamp = (
+            (_planning_model_file.stat().st_size, _planning_model_file.stat().st_mtime_ns)
+            if _planning_model_file.exists() else id(_planning_model)
+        )
+        _planning_key = (_planning_depot, _planning_model_source, _planning_model_stamp,
+                         _planning_history_hash, _period_start.isoformat(), _period_end.isoformat())
+        if st.button("Generate LSTM baseline demand forecast", type="primary", key="planning_generate_baseline", disabled=not _model_ready):
+            try:
+                # Prefer a matching weekday, but do not require a complete calendar
+                # day: the LSTM needs 96 *consecutive* 15-minute observations.
+                _hist = history_series.sort_index().dropna()
+                _hist = _hist[~_hist.index.duplicated(keep="last")]
+                _target_weekday = (_period_start - pd.Timedelta(days=1)).weekday()
+                _eligible = []
+                _interval = pd.Timedelta(minutes=SAMPLING_MINUTES)
+                for _end_pos in range(LSTM_LOOKBACK - 1, len(_hist)):
+                    _window = _hist.iloc[_end_pos - LSTM_LOOKBACK + 1:_end_pos + 1]
+                    _deltas = _window.index[1:] - _window.index[:-1]
+                    if bool(np.all(_deltas == _interval)) and bool(np.isfinite(_window.to_numpy(dtype=float)).all()):
+                        _eligible.append(_window)
+                if not _eligible:
+                    raise ValueError(
+                        "No 96 consecutive valid 15-minute historical readings are available "
+                        "to initialise the saved LSTM. Check depot demand data and timestamps."
+                    )
+                # Prioritise a complete window ending on the target weekday,
+                # otherwise use the most recent valid 24-hour window.
+                _weekday_matches = [w for w in _eligible if w.index[-1].weekday() == _target_weekday]
+                _reference_day = (_weekday_matches or _eligible)[-1]
+                _seed_times = pd.date_range(end=_period_start - _interval,
+                    periods=LSTM_LOOKBACK, freq=f"{SAMPLING_MINUTES}min")
+                _seed = pd.Series(_reference_day.to_numpy(dtype=float), index=_seed_times)
+                _model = _planning_model
+                _scalers = _planning_scalers
+                with st.spinner("Running the saved LSTM over the selected forecast period..."):
+                    # Round up to full hours, then trim to the requested 15-minute end.
+                    _, _values = (_forecast_with_60_day_context(
+                        _model, _source_history, _scalers, int(np.ceil(_steps / STEPS_PER_HOUR)),
+                        target_start=_period_start) if _steps > 288 else
+                        _recursive_forecast(_model, _seed, _scalers, int(np.ceil(_steps / STEPS_PER_HOUR))))
+                _planning_cache[_planning_key] = np.asarray(_values[:_steps], dtype=float)
 
-    _planning_cache = st.session_state.setdefault("planning_generated_baselines", {})
-    _planning_history_hash = hashlib.sha256(
-        pd.util.hash_pandas_object(_source_history, index=True).values.tobytes()
-    ).hexdigest()[:16]
-    _planning_model_source = _borrowed_from or _planning_depot
-    _planning_model_file = MODEL_DIR / f"{_model_slug(_planning_model_source)}.keras"
-    _planning_model_stamp = (
-        (_planning_model_file.stat().st_size, _planning_model_file.stat().st_mtime_ns)
-        if _planning_model_file.exists() else id(_planning_model)
-    )
-    _planning_key = (_planning_depot, _planning_model_source, _planning_model_stamp,
-                     _planning_history_hash, _period_start.isoformat(), _period_end.isoformat())
-    if _generate_baseline:
-        try:
-            # Prefer a matching weekday, but do not require a complete calendar
-            # day: the LSTM needs 96 *consecutive* 15-minute observations.
-            _hist = history_series.sort_index().dropna()
-            _hist = _hist[~_hist.index.duplicated(keep="last")]
-            _target_weekday = (_period_start - pd.Timedelta(days=1)).weekday()
-            _eligible = []
-            _interval = pd.Timedelta(minutes=SAMPLING_MINUTES)
-            for _end_pos in range(LSTM_LOOKBACK - 1, len(_hist)):
-                _window = _hist.iloc[_end_pos - LSTM_LOOKBACK + 1:_end_pos + 1]
-                _deltas = _window.index[1:] - _window.index[:-1]
-                if bool(np.all(_deltas == _interval)) and bool(np.isfinite(_window.to_numpy(dtype=float)).all()):
-                    _eligible.append(_window)
-            if not _eligible:
-                raise ValueError(
-                    "No 96 consecutive valid 15-minute historical readings are available "
-                    "to initialise the saved LSTM. Check depot demand data and timestamps."
-                )
-            # Prioritise a complete window ending on the target weekday,
-            # otherwise use the most recent valid 24-hour window.
-            _weekday_matches = [w for w in _eligible if w.index[-1].weekday() == _target_weekday]
-            _reference_day = (_weekday_matches or _eligible)[-1]
-            _seed_times = pd.date_range(end=_period_start - _interval,
-                periods=LSTM_LOOKBACK, freq=f"{SAMPLING_MINUTES}min")
-            _seed = pd.Series(_reference_day.to_numpy(dtype=float), index=_seed_times)
-            _model = _planning_model
-            _scalers = _planning_scalers
-            with st.spinner("Running the saved LSTM over the selected forecast period..."):
-                # Round up to full hours, then trim to the requested 15-minute end.
-                _, _values = (_forecast_with_60_day_context(
-                    _model, _source_history, _scalers, int(np.ceil(_steps / STEPS_PER_HOUR)),
-                    target_start=_period_start) if _steps > 288 else
-                    _recursive_forecast(_model, _seed, _scalers, int(np.ceil(_steps / STEPS_PER_HOUR))))
-            _planning_cache[_planning_key] = np.asarray(_values[:_steps], dtype=float)
-            st.success(f"LSTM demand forecast generated for {_period_start:%d %b %Y %H:%M}–{_period_end:%d %b %Y %H:%M}.")
-        except Exception as exc:
-            st.error(f"Could not generate the LSTM baseline: {exc}")
+            except Exception as exc:
+                st.error(f"Could not generate the LSTM baseline: {exc}")
 
-    _has_model_baseline = False
-    if _planning_key in _planning_cache and len(_planning_cache[_planning_key]) == _steps:
-        _has_model_baseline = True
-        scenario_time_index = _requested_times
-        base_forecast = np.asarray(_planning_cache[_planning_key], dtype=float)
+        _has_model_baseline = False
+        if _planning_key in _planning_cache and len(_planning_cache[_planning_key]) == _steps:
+            _has_model_baseline = True
+            scenario_time_index = _requested_times
+            base_forecast = np.asarray(_planning_cache[_planning_key], dtype=float)
 
-    elif (_saved_valid and _borrowed_from is None and _model_ready
-          and str(_planning_payload.get("depot", _planning_depot)) == str(_planning_depot)
-          and str(_planning_payload.get("source_model_depot", _planning_depot)) == str(_planning_depot)):
-        # A forecast saved using this depot's own model must never be silently
-        # relabelled as a forecast from a borrowed model.
-        _has_model_baseline = True
-        scenario_time_index = _requested_times
-        base_forecast = _candidate_values
-        st.success(f"Using the saved Demand Prediction forecast for {_planning_depot} and the selected dates.")
-    else:
-        # Planning controls remain visible before inference. This is a historical
-        # pattern reference, explicitly NOT an LSTM-generated forecast.
-        _history_reference = history_series.sort_index().dropna()
-        _reference = pd.Series(_history_reference.to_numpy(dtype=float), index=_history_reference.index)
-        _weekday_hour = _reference.groupby([_reference.index.weekday,
-            _reference.index.hour, _reference.index.minute]).median()
-        _overall = float(_reference.median())
-        base_forecast = np.asarray([
-            float(_weekday_hour.get((t.weekday(), t.hour, t.minute), _overall))
-            for t in _requested_times], dtype=float)
-        scenario_time_index = _requested_times
-        st.info("Baseline not yet generated for these dates. A historical-pattern reference is available "
-                "for context only; it is not an LSTM prediction. Generate the LSTM baseline above "
-                "before assessing planning changes.")
+        elif (_saved_valid and _borrowed_from is None and _model_ready
+              and str(_planning_payload.get("depot", _planning_depot)) == str(_planning_depot)
+              and str(_planning_payload.get("source_model_depot", _planning_depot)) == str(_planning_depot)):
+            # A forecast saved using this depot's own model must never be silently
+            # relabelled as a forecast from a borrowed model.
+            _has_model_baseline = True
+            scenario_time_index = _requested_times
+            base_forecast = _candidate_values
+
+        else:
+            # Planning controls remain visible before inference. This is a historical
+            # pattern reference, explicitly NOT an LSTM-generated forecast.
+            _history_reference = history_series.sort_index().dropna()
+            _reference = pd.Series(_history_reference.to_numpy(dtype=float), index=_history_reference.index)
+            _weekday_hour = _reference.groupby([_reference.index.weekday,
+                _reference.index.hour, _reference.index.minute]).median()
+            _overall = float(_reference.median())
+            base_forecast = np.asarray([
+                float(_weekday_hour.get((t.weekday(), t.hour, t.minute), _overall))
+                for t in _requested_times], dtype=float)
+            scenario_time_index = _requested_times
+            st.warning("Awaiting baseline forecast — generate the LSTM baseline before assessing planning changes. "
+                       "The historical-pattern reference is for context only, not an LSTM prediction.")
+        if _has_model_baseline:
+            _baseline_origin = "Generated baseline" if _planning_key in _planning_cache else "Saved Demand Prediction forecast"
+            _baseline_frame(
+                '<style>body{margin:0;background:#10294b;font:16px Arial,sans-serif;color:#fff}'
+                '.ready{border-top:1px solid #496786;padding:12px 0;line-height:1.5}'
+                'strong{color:#86efac;font-size:20px}small{color:#d5e4f5}</style>'
+                '<div class="ready"><strong>✓ Baseline forecast ready</strong><br>'
+                f'{_esc_card(str(_planning_depot))} · {_steps:,} forecast intervals<br>'
+                f'<small>{_baseline_origin} · Model: {_esc_card(str(_planning_model_source))}<br>'
+                'Proceed to the planning conditions below.</small></div>', height=130, scrolling=True)
 
     # ------------------------------------------------------------
     # Wide-range scenario presets
@@ -6525,6 +6558,8 @@ elif nav_selection == "🚗 Scenario Analysis":
         if _key not in st.session_state:
             st.session_state[_key] = _default
 
+    st.session_state["scenario_load_cap_kw"] = max(0.1, min(float(st.session_state["scenario_load_cap_kw"]), planning_threshold))
+
     def _apply_scenario_preset():
         selected = st.session_state.get("scenario_preset_selector", "Current operations")
         if selected == "Custom":
@@ -6549,9 +6584,6 @@ elif nav_selection == "🚗 Scenario Analysis":
     # ------------------------------------------------------------
     # Scenario setup
     # ------------------------------------------------------------
-    if _has_model_baseline:
-        st.success(f"LSTM baseline ready · target {_planning_depot} · model {_planning_model_source} · {_steps} forecast readings. "
-                   "You can now assess the planning conditions below.")
     st.markdown("### Step 2 — Apply planning conditions")
     st.caption("Choose a preset or adjust the eight operational controls. "
                "These conditions modify the LSTM baseline; they do not retrain the model.")
@@ -7032,22 +7064,22 @@ elif nav_selection == "🚗 Scenario Analysis":
             fillcolor="rgba(245,158,11,0.10)",
             line_width=0,
             annotation_text="Temporary surge",
-            annotation_position="top left",
+            annotation_position="outside top left",
         )
 
     fig_sc.add_hline(
         y=planning_threshold,
         line_dash="dash",
         line_color="#EF4444",
-        annotation_text="Grid Capacity Threshold",
-        annotation_position="top left",
+        annotation_text=f"Grid Capacity Threshold — {planning_threshold:.1f} kW",
+        annotation_position="top right",
     )
     fig_sc.add_hline(
         y=warning_threshold,
         line_dash="dash",
         line_color="#F59E0B",
-        annotation_text="Warning Threshold",
-        annotation_position="top left",
+        annotation_text=f"Warning Threshold — {warning_threshold:.1f} kW",
+        annotation_position="top right",
     )
 
     demand_upper = float(max(np.max(base_forecast), np.max(scenario_y), planning_threshold))
@@ -7071,8 +7103,8 @@ elif nav_selection == "🚗 Scenario Analysis":
         paper_bgcolor="#F4F8FC",
         plot_bgcolor="#F4F8FC",
         font=dict(color="#334155", size=12),
-        margin=dict(t=62, b=55, l=55, r=35),
-        legend=dict(orientation="h", y=1.12),
+        margin=dict(t=90, b=55, l=55, r=35),
+        legend=dict(orientation="h", y=1.20),
         xaxis=dict(
             title="Forecast Time",
             gridcolor="rgba(148,163,184,0.20)",
@@ -7277,26 +7309,26 @@ elif nav_selection == "🚗 Scenario Analysis":
     # Timing and operational interpretation
     # ------------------------------------------------------------
     st.markdown("#### Risk Assessment — Warning and Breach Timing")
-    st.caption(f"Warning level: {warning_threshold:.1f} kW · Grid capacity: {planning_threshold:.1f} kW. Times refer to the selected forecast window.")
+    st.caption(f"Warning level: {warning_threshold:.1f} kW · Grid capacity: {planning_threshold:.1f} kW. Times refer to the selected forecast window. Durations are cumulative, not countdowns; warning duration includes any breach intervals.")
 
     timing_rows = [
         (
-            "First warning",
+            "First predicted warning",
             base_first_warning.strftime("%d %b %Y %H:%M") if base_first_warning is not None else "No warning projected",
             scenario_first_warning.strftime("%d %b %Y %H:%M") if scenario_first_warning is not None else "No warning projected",
         ),
         (
-            "First breach",
+            "First predicted breach",
             base_first_breach.strftime("%d %b %Y %H:%M") if base_first_breach is not None else "No breach projected",
             scenario_first_breach.strftime("%d %b %Y %H:%M") if scenario_first_breach is not None else "No breach projected",
         ),
     ]
 
     timing_rows.extend([
-        ("Total warning exposure",
-         f"{base_warning_minutes} min", f"{scenario_warning_minutes} min"),
-        ("Total breach exposure",
-         f"{base_breach_minutes} min", f"{scenario_breach_minutes} min"),
+        ("Total time at or above warning threshold",
+         _format_duration(base_warning_minutes), _format_duration(scenario_warning_minutes)),
+        ("Total predicted breach duration",
+         _format_duration(base_breach_minutes), _format_duration(scenario_breach_minutes)),
         ("Minimum remaining headroom",
          f"{base_headroom:.1f} kW", f"{scenario_headroom:.1f} kW"),
     ])
@@ -7350,7 +7382,7 @@ elif nav_selection == "🚗 Scenario Analysis":
 
     if scenario_breach_minutes < base_breach_minutes:
         recommendation_parts.append(
-            f"Forecast breach exposure is reduced by {base_breach_minutes - scenario_breach_minutes} minutes."
+            f"Predicted breach duration is reduced by {base_breach_minutes - scenario_breach_minutes} minutes."
         )
 
     if shifted_beyond_horizon_kwh > 0:
@@ -7372,7 +7404,7 @@ elif nav_selection == "🚗 Scenario Analysis":
     )
     _planning_extra_cards = [
         ("ENERGY IMPACT", f"{energy_delta:+.1f} kWh", _planning_energy_detail, "#8EE8DE"),
-        ("CAPACITY BREACH EXPOSURE", f"{scenario_breach_minutes} min", "Across the selected forecast window", "#FFFFFF"),
+        ("PREDICTED BREACH DURATION", _format_duration(scenario_breach_minutes), "Across the selected forecast window", "#FFFFFF"),
     ]
     st.markdown(
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));'
@@ -7393,11 +7425,13 @@ elif nav_selection == "🚗 Scenario Analysis":
 
     with st.expander("Detailed Forecast Comparison & Methodology", expanded=False):
         st.markdown("**How planning-based forecasting works**")
+        st.caption("For 7–30 day horizons generated on this page, Optivolt uses the previous 60 days of depot readings to build a weekday/time-of-day demand profile alongside the saved LSTM.")
         st.write(
             "The LSTM baseline demand forecast is used to assess the effect of selected "
             "charging and depot operating conditions. Adjust the inputs to compare peak demand, "
             "capacity utilisation and remaining headroom."
         )
+        st.caption("Planning scenarios adjust the saved LSTM baseline; they are not independently trained or validated forecasts.")
         st.markdown("**Applied planning assumptions**")
         mechanics_rows = [
             ("Fleet / charging growth", f"{scenario_growth_pct}%"),
@@ -7434,8 +7468,8 @@ elif nav_selection == "🚗 Scenario Analysis":
                 ("Peak demand (kW)", base_peak, scenario_peak, scenario_peak - base_peak),
                 ("Remaining headroom (kW)", base_headroom, scenario_headroom, scenario_headroom - base_headroom),
                 ("Energy in forecast window (kWh)", base_energy_kwh, scenario_energy_kwh, energy_delta),
-                ("Warning exposure (minutes)", base_warning_minutes, scenario_warning_minutes, scenario_warning_minutes - base_warning_minutes),
-                ("Breach exposure (minutes)", base_breach_minutes, scenario_breach_minutes, scenario_breach_minutes - base_breach_minutes),
+                ("Time at or above warning threshold (minutes)", base_warning_minutes, scenario_warning_minutes, scenario_warning_minutes - base_warning_minutes),
+                ("Predicted breach duration (minutes)", base_breach_minutes, scenario_breach_minutes, scenario_breach_minutes - base_breach_minutes),
             ],
             columns=["Measure", "Baseline Demand Forecast", "Adjusted Demand Forecast", "Difference"],
         )
@@ -7494,80 +7528,69 @@ elif nav_selection == "🚗 Scenario Analysis":
         )
         st.markdown(scenario_table_html, unsafe_allow_html=True)
 
-        # Always-visible interpretation card; values come from the current scenario.
-        with st.container(key="ov_forecast_interpretation"):
-            peak_change_pct = (scenario_peak - base_peak) / base_peak * 100 if base_peak > 0 else None
-            energy_change_pct = energy_delta / base_energy_kwh * 100 if base_energy_kwh > 0 else None
-            def _change_label(value):
-                if value is None:
-                    return "Baseline is zero"
-                if abs(value) < 0.05:
-                    return "No material change"
-                return f"{abs(value):.1f}% {'higher' if value > 0 else 'lower'}"
-            def _duration_label(minutes):
-                hours, mins = divmod(int(round(minutes)), 60)
-                return " ".join(([f"{hours} hour" + ("s" if hours != 1 else "")] if hours else []) + ([f"{mins} minute" + ("s" if mins != 1 else "")] if mins else [])) or "0 minutes"
-            _tiles = [
-                ("Peak demand", f"{scenario_peak:.1f} kW", _change_label(peak_change_pct), "#E1EDFC", "#153C69"),
-                ("Energy (total)", f"{scenario_energy_kwh:,.1f} kWh", _change_label(energy_change_pct), "#DDF3EB", "#145747"),
-                ("Warning exposure", ("None predicted" if scenario_warning_minutes == 0 else _duration_label(scenario_warning_minutes)), f"{scenario_warning_intervals} × 15-minute intervals", ("#DDF3EB" if scenario_warning_minutes == 0 else "#FFF2D2"), ("#145747" if scenario_warning_minutes == 0 else "#805000")),
-                ("Breach exposure", f"{scenario_breach_minutes:,.0f} min", ("No breaches projected" if scenario_breach_minutes == 0 else _duration_label(scenario_breach_minutes)), ("#DDF3EB" if scenario_breach_minutes == 0 else "#FCE5E5"), ("#145747" if scenario_breach_minutes == 0 else "#922323")),
-            ]
-            _tile_html = ''.join(
-                f'<div style="background:{bg};color:{fg};border-radius:12px;padding:16px;min-width:0;">'
-                f'<div style="font-weight:600;font-size:.9rem;">{label}</div>'
-                f'<div style="font-weight:800;font-size:1.45rem;overflow-wrap:anywhere;">{value}</div>'
-                f'<div style="font-size:.85rem;font-weight:600;">{detail}</div></div>'
-                for label, value, detail, bg, fg in _tiles
-            )
-            st.markdown(
-                '<div style="border:1px solid #B8D1ED;border-radius:16px;overflow:hidden;'
-                'background:#F5F8FC;box-shadow:0 6px 18px rgba(16,43,80,.09);margin:16px 0;">'
-                '<div style="background:#173D69;color:#FFFFFF;font-size:1.3rem;font-weight:800;padding:16px 20px;">'
-                'Forecast Results Interpretation</div>'
-                '<div style="padding:16px;">'
-                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;">'
-                + _tile_html + '</div>'
-                '<div style="margin-top:14px;background:#FFFFFF;color:#102B50;border:1px solid #D4E0ED;'
-                'border-radius:12px;padding:16px;line-height:1.65;">'
-                f'<p><strong>Peak demand:</strong> The LSTM baseline peaks at <strong>{base_peak:.1f} kW</strong>, '
-                f'while the planning-based forecast peaks at <strong>{scenario_peak:.1f} kW</strong> '
-                f'({_change_label(peak_change_pct)}). Baseline peak: <strong>{base_peak_time:%d %b %Y, %H:%M}</strong>; '
-                f'planning peak: <strong>{planning_peak_time:%d %b %Y, %H:%M}</strong>.</p>'
-                f'<p><strong>Energy:</strong> Forecast energy changes from <strong>{base_energy_kwh:,.1f} kWh</strong> '
-                f'to <strong>{scenario_energy_kwh:,.1f} kWh</strong> ({_change_label(energy_change_pct)}) over the same window.</p>'
-                f'<p><strong>Capacity headroom:</strong> Remaining headroom changes from <strong>{base_headroom:.1f} kW</strong> '
-                f'to <strong>{scenario_headroom:.1f} kW</strong>. Warning exposure is {_duration_label(scenario_warning_minutes)} '
-                f'and breach exposure is {_duration_label(scenario_breach_minutes)} (cumulative, not necessarily continuous). Warning duration includes capacity-breach intervals; do not add the two durations.</p>'
-                '<p style="margin-bottom:0;"><strong>Interpretation:</strong> The planning-based forecast is derived from the saved '
-                'LSTM baseline, not a separately trained forecasting model. This comparison assesses operational impact, '
-                'not accuracy relative to other algorithms. Results are indicative and subject to forecast uncertainty.</p>'
-                '</div></div></div>', unsafe_allow_html=True,
-            )
-            if scenario_headroom < 0:
-                st.warning(f"**Planning action:** The adjusted scenario exceeds the configured planning capacity "
-                           f"by {abs(scenario_headroom):.1f} kW at peak. Review managed charging, peak coincidence "
-                           "and the need for additional capacity before committing to expansion.")
-            elif scenario_warning_minutes > 0:
-                st.info("**Planning action:** The adjusted forecast reaches the warning band. "
-                        "Consider staggering flexible charging and monitoring headroom during peak periods.")
-            else:
-                st.info("**Planning action:** No threshold exposure is predicted for this scenario, "
-                        "but retain a margin for uncertainty and validate assumptions against measured demand.")
-            if scenario_peak < base_peak and scenario_growth_pct > 0:
-                st.warning("**Model sensitivity:** Peak demand fell despite positive fleet growth. "
-                           "This non-monotonic response warrants checking recursive LSTM stability; "
-                           "it is not evidence that growth reduces electricity demand.")
+    # Permanently visible summary, outside the methodology expander.
+    peak_pct = (scenario_peak - base_peak) / base_peak * 100 if base_peak > 0 else None
+    energy_pct = energy_delta / base_energy_kwh * 100 if base_energy_kwh > 0 else None
+    if scenario_breach_minutes > 0:
+        status, accent = 'Forecast capacity limit reached or exceeded', '#FCA5A5'
+        conclusion = f'Demand is forecast at or above the {planning_threshold:.1f} kW capacity limit for {_format_duration(scenario_breach_minutes)}.'
+        action = 'Revise the planning scenario before expansion. Consider managed charging, staggered charging or additional grid capacity.'
+    elif scenario_warning_minutes > 0:
+        status, accent = 'Within capacity — warning threshold reached', '#FFD28A'
+        conclusion = f'The combined planning conditions remain below the {planning_threshold:.1f} kW grid capacity, with no predicted breaches. Demand reaches the {warning_threshold:.1f} kW warning threshold during the forecast period.'
+        action = 'Consider staggered charging and monitor peak-demand periods. Consider phased expansion where headroom is limited.'
+    else:
+        status, accent = 'Positive forecast headroom', '#86EFAC'
+        conclusion = f'The combined planning conditions remain below the {planning_threshold:.1f} kW grid capacity, with no predicted warnings or breaches.'
+        action = 'Consider progressing the selected scenario, retaining a margin for forecast uncertainty.'
+    if cap_enabled and capped_energy_kwh > 0:
+        action += f' Arrange delivery of the {capped_energy_kwh:.2f} kWh suppressed by the load cap later or elsewhere.'
+    if shifted_beyond_horizon_kwh > 0:
+        action += f' Account for {shifted_beyond_horizon_kwh:.2f} kWh shifted beyond the forecast window.'
+    action += ' Review historical peak-demand risk and independently verify available capacity before committing to expansion.'
+    if scenario_peak < base_peak and scenario_growth_pct > 0:
+        action += ' Peak demand fell despite positive growth; review the combined charging controls and model sensitivity before relying on this result.'
+    summary_metrics = [
+        ('Peak demand change', f'{peak_pct:+.1f}%' if peak_pct is not None else f'{scenario_peak-base_peak:+.1f} kW', '#FFFFFF'),
+        ('Energy consumption change', f'{energy_pct:+.1f}%' if energy_pct is not None else f'{energy_delta:+.1f} kWh', '#FFFFFF'),
+        ('Remaining forecast headroom', f'{scenario_headroom:.1f} kW', accent),
+        ('Total time at or above warning threshold', _format_duration(scenario_warning_minutes), accent),
+    ]
+    summary_tiles = ''.join(
+        f'<div style="background:#1D4068;border-radius:12px;padding:14px;">'
+        f'<div style="color:#CBDCF0!important;font-size:15px;">{_planning_escape(label)}</div>'
+        f'<div style="color:{colour}!important;font-size:26px;font-weight:800;margin-top:5px;">{_planning_escape(value)}</div></div>'
+        for label, value, colour in summary_metrics
+    )
+    from streamlit.components.v1 import html as _summary_frame
+    _summary_html = (
+        '<div style="background:#10294B;border-radius:18px;padding:24px;margin:0;color:#FFFFFF!important;">'
+        '<div style="color:#FFFFFF!important;font-size:24px;font-weight:800;">Planning Results Summary</div>'
+        f'<div style="color:{accent}!important;font-weight:700;margin:10px 0 16px;">{_planning_escape(status)}</div>'
+        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">' + summary_tiles + '</div>'
+        '<div style="border-top:1px solid #496786;margin:18px 0 12px;"></div>'
+        '<div style="color:#FFFFFF!important;font-weight:700;">Overall conclusion</div>'
+        f'<div style="color:#FFFFFF!important;margin:8px 0;">{_planning_escape(conclusion)}</div>'
+        '<div style="color:#CBDCF0!important;font-size:14px;">Warning duration is cumulative across the forecast period, not a countdown.</div>'
+        '<div style="border-top:1px solid #496786;margin:18px 0 12px;"></div>'
+        '<div style="color:#8CE3DA!important;font-weight:700;">Recommended action</div>'
+        f'<div style="color:#FFFFFF!important;margin-top:8px;">{_planning_escape(action)}</div></div>'
+    )
+    _summary_frame(
+        '<!doctype html><html><head><meta charset="utf-8"><style>'
+        'html,body{margin:0;padding:0;background:transparent;font-family:Arial,sans-serif;line-height:1.5;}'
+        '*{box-sizing:border-box;} @media(max-width:480px){div[style*="grid-template-columns"]{grid-template-columns:1fr!important;}}'
+        '</style></head><body>' + _summary_html + '</body></html>',
+        height=850 if len(action) > 400 else 720, scrolling=True,
+    )
+
 
 elif nav_selection == "⚙️ Model Performance":
     _depot_workspace_navy_style()
     st.title("⚙️ Model Performance")
-    st.markdown("## Historical Model Performance & Evaluation")
-    st.caption("Original saved LSTM evaluation and previous-day baseline comparison. These are historical held-out results, not today's forecast or an experiment currently training.")
     _historical_dates = pd.to_datetime(y_test.index, errors="coerce")
-    if len(_historical_dates) and not pd.isna(_historical_dates.min()):
-        st.caption(f"Evaluation period: {_historical_dates.min():%d %b %Y %H:%M} – {_historical_dates.max():%d %b %Y %H:%M} · {len(y_test):,} held-out readings · Depot: {st.session_state.get('current_depot', 'Not selected')}")
-
+    _performance_period = (f"{_historical_dates.min():%d %b %Y} – {_historical_dates.max():%d %b %Y}"
+                           if len(_historical_dates) and not pd.isna(_historical_dates.min()) else "Not recorded")
 
     st.markdown("""
     <style>
@@ -7581,35 +7604,7 @@ elif nav_selection == "⚙️ Model Performance":
 
     # Only display results derived from the selected depot's active pipeline.
     _performance_depot = st.session_state.get("current_depot", "")
-    _optivolt_info_cards([
-        ("SELECTED DEPOT", _performance_depot or "Not selected"),
-        ("VALIDATION DATA", "Historical readings"),
-        ("GRID CAPACITY", f"{float(st.session_state['grid_limit']):,.1f} kW"),
-        ("FORECASTING MODELS", "2 LSTM models"),
-    ])
-    # Saved LSTM 1 / LSTM 2 evaluation from their original held-out windows.
-    # This comparison is separate from the Bexleyheath four-model experiment.
-    try:
-        from lstm_evaluation_cards import render as _render_saved_lstm_evidence
-        _render_saved_lstm_evidence(_performance_depot, st.session_state.get("grid_limit"))
-    except (ImportError, OSError, ValueError, TypeError, KeyError) as _saved_lstm_evidence_error:
-        st.warning(f"Saved LSTM evaluation cards are unavailable: {_saved_lstm_evidence_error}")
-    st.caption("Evidence is depot-specific. A model trained elsewhere is not evidence of this depot's accuracy until evaluated on its own held-out readings.")
-    _optivolt_result_card("How to read model performance",
-        "Lower MAE and RMSE mean smaller demand prediction errors. Breach recall measures how many real grid-capacity breaches were detected. A good average error does not guarantee safe breach detection.",
-        "Compare models on the same held-out depot readings. Investigate missed breaches before using forecasts for operational decisions.")
-    _available_metrics = ["MAE (kW)", "RMSE (kW)", "R²", "Breach recall (%)",
-                          "False alarm ratio (%)", "Breach precision (%)", "F1-score (%)",
-                          "Balanced accuracy (%)", "Specificity (%)", "Mean bias error (kW)"]
-    with st.expander("Adjust evaluation metrics (optional)", expanded=False):
-        _selected_metrics = st.multiselect(
-            "Choose evaluation metrics", _available_metrics,
-            default=_available_metrics[:5], key="depot_performance_metric_selection",
-            help="Five criteria are selected by default. Choose any combination of ten."
-        )
     with st.container(border=True):
-        st.markdown(f"### Depot-specific model evidence · {_html_escape(str(_performance_depot))}")
-        st.caption("Model performance results based on held-out demand readings from the selected depot only.")
         _depot_actual = np.asarray(y_test.values, dtype=float)
         _depot_lstm = np.asarray(xgb_predictions, dtype=float)  # Legacy pipeline key; contains LSTM predictions.
         _depot_baseline = np.asarray(baseline_predictions, dtype=float)
@@ -7642,12 +7637,38 @@ elif nav_selection == "⚙️ Model Performance":
                     "Mean bias error (kW)": float(np.mean(_pred - _a)),
                 })
             _depot_metrics = pd.DataFrame(_rows)
-            st.markdown("#### Original saved model · historical held-out evaluation")
-            st.caption("This is saved historical evaluation evidence, not a newly generated forecast. The evaluation dates are shown below when present in the original saved records.")
-            _c1, _c2, _c3 = st.columns(3)
-            _c1.metric("Selected depot", str(_performance_depot))
-            _c2.metric("Held-out observations", f"{int(_valid.sum()):,}")
-            _c3.metric("Saved LSTM MAE", f"{_depot_metrics.iloc[1]['MAE (kW)']:.3f} kW")
+            from streamlit.components.v1 import html as _performance_frame
+            from html import escape as _perf_escape
+            _pm = _depot_metrics.iloc[1]
+            _bm = _depot_metrics.iloc[0]
+            _reduction = (100 * (1 - _pm['MAE (kW)'] / _bm['MAE (kW)'])
+                          if _bm['MAE (kW)'] > 0 else float('nan'))
+            _reduction_text = f"{_reduction:+.1f}%" if np.isfinite(_reduction) else "N/A"
+            _assessment = ("Lower MAE and RMSE than the previous-day baseline."
+                           if _pm['MAE (kW)'] < _bm['MAE (kW)'] and _pm['RMSE (kW)'] < _bm['RMSE (kW)']
+                           else "Review the comparison table for relative model performance.")
+            _rmse_reduction = (100 * (1 - _pm['RMSE (kW)'] / _bm['RMSE (kW)']) if _bm['RMSE (kW)'] > 0 else float('nan'))
+            _recall_value = _pm['Breach recall (%)']
+            def _performance_reduction_note(value):
+                if not np.isfinite(value):
+                    return "Baseline reduction unavailable"
+                return f"{abs(value):.1f}% {'lower' if value >= 0 else 'higher'} than baseline"
+            _tiles = [
+                ("Mean absolute error", f"{_pm['MAE (kW)']:.2f} kW", _performance_reduction_note(_reduction)),
+                ("Root mean squared error", f"{_pm['RMSE (kW)']:.2f} kW", _performance_reduction_note(_rmse_reduction)),
+                ("Within ±3 kW", f"{100 * np.mean(np.abs(_a - _l) <= 3):.1f}%", "Descriptive error tolerance"),
+                ("Breach recall", f"{_recall_value:.1f}%" if pd.notna(_recall_value) else "N/A", "Share of observed capacity breaches detected"),
+                ("Evaluation coverage", f"{int(_valid.sum()):,}", "Paired held-out readings"),
+                ("Grid capacity", f"{float(st.session_state['grid_limit']):.1f} kW", "Current breach evaluation threshold"),
+            ]
+            _tile_html = ''.join(f'<div class="tile"><small>{_perf_escape(k)}</small><strong>{_perf_escape(v)}</strong><span>{_perf_escape(n)}</span></div>' for k,v,n in _tiles)
+            _performance_frame('<!doctype html><html><head><meta charset="utf-8"><style>'
+                '*{box-sizing:border-box}body{margin:0;font:16px Arial,sans-serif;color:#fff}section{background:#17365a;border-radius:16px;padding:18px}'
+                'h2{margin:0 0 8px;font-size:23px}p{margin:10px 0;line-height:1.4}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}'
+                '.tile{background:#20466d;border-radius:10px;padding:13px;border-top:3px solid #42ced1}small,span{color:#d3e2f4;display:block;font-size:13px}strong{display:block;font-size:25px;margin:7px 0} @media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+                '</style></head><body><section><h2>' + _perf_escape(str(_performance_depot)) + ' — Model Performance Dashboard</h2>'
+                '<p style="color:#c9dcef">Original saved model · Historical held-out evaluation · Selected depot readings only</p><div class="grid">' + _tile_html + '</div>'
+                '<p style="color:#91e5da">' + _perf_escape(_assessment) + '</p><p style="font-size:13px;color:#d3e2f4">Not validation of multi-step or hybrid forecasts. Average error alone does not establish breach detection reliability.</p></section></body></html>', height=540, scrolling=True)
             # The duplicate two-model score table and the coloured review/retrain
             # banner are intentionally omitted from the presentation view.
             # Scores remain computed above for traceability and are shown in the
@@ -7655,13 +7676,13 @@ elif nav_selection == "⚙️ Model Performance":
             st.caption("Historical saved-model diagnostic · same held-out readings as the accuracy summary below; not a live forecast.")
             _plot = go.Figure()
             _plot_times = pd.DatetimeIndex(y_test.index)[_valid][:400]
-            _plot.add_scatter(x=_plot_times, y=_a[:400], mode="lines", name="Actual")
-            _plot.add_scatter(x=_plot_times, y=_l[:400], mode="lines", name="Saved LSTM")
-            _plot.add_scatter(x=_plot_times, y=_b[:400], mode="lines", name="Previous-day baseline")
-            _plot.update_layout(title="Historical held-out actual vs predicted (first 400 valid readings)",
-                                xaxis_title="Held-out date and time", yaxis_title="Demand (kW)", height=350, margin=dict(l=55,r=20,t=45,b=65),
+            _plot.add_scatter(x=_plot_times, y=_a[:400], mode="lines", name="Actual", line=dict(color="#174b91", width=2.5))
+            _plot.add_scatter(x=_plot_times, y=_l[:400], mode="lines", name="Saved LSTM", line=dict(color="#009c91", width=2))
+            _plot.add_scatter(x=_plot_times, y=_b[:400], mode="lines", name="Previous-day baseline", line=dict(color="#dc2626", dash="dash"))
+            _plot.update_layout(title="Historical Demand — Actual vs Predicted (first 400 readings)",
+                                xaxis_title="Held-out date and time", yaxis_title="Demand (kW)", height=400,
                                 font=dict(color="#17263B", size=14),
-                                legend=dict(orientation="h", y=1.02, x=0, yanchor="bottom", font=dict(color="#17263B", size=12)),
+                                legend=dict(orientation="h", y=1.02, x=0, font=dict(color="#17263B", size=13)),
                                 xaxis=dict(tickfont=dict(color="#334155", size=12)),
                                 yaxis=dict(tickfont=dict(color="#334155", size=12)))
             st.plotly_chart(_plot, use_container_width=True)
@@ -7688,14 +7709,17 @@ elif nav_selection == "⚙️ Model Performance":
                 st.plotly_chart(_error, use_container_width=True)
         else:
             st.info("No valid held-out observations are available for this depot.")
-    with st.expander("Archived research & benchmark evaluation · Bexleyheath", expanded=False):
-        try:
-            from nine_criteria_dashboard import render_archived_four_model_comparison
-            _archive_dir = Path(__file__).resolve().parent
-            render_archived_four_model_comparison(_archive_dir / 'model_comparison_metrics.csv', _archive_dir / 'heldout_predictions_all_models.csv')
-        except (ImportError, OSError, ValueError, KeyError) as exc:
-            st.warning(f'Archived comparison unavailable: {exc}')
-
+    with st.expander("How to interpret evaluation metrics", expanded=False):
+        st.write("Lower MAE and RMSE mean smaller prediction errors. Breach recall measures the proportion of actual capacity breaches detected. Compare models on the same held-out readings; low average error does not guarantee breach detection.")
+    _available_metrics = ["MAE (kW)", "RMSE (kW)", "R²", "Breach recall (%)",
+                          "False alarm ratio (%)", "Breach precision (%)", "F1-score (%)",
+                          "Balanced accuracy (%)", "Specificity (%)", "Mean bias error (kW)"]
+    with st.expander("Adjust evaluation metrics (optional)", expanded=False):
+        _selected_metrics = st.multiselect(
+            "Choose evaluation metrics", _available_metrics,
+            default=_available_metrics[:5], key="depot_performance_metric_selection",
+            help="Five criteria are selected by default. Choose any combination of ten."
+        )
     # Final four-model comparison is archived Bexleyheath evidence only.
     if _performance_depot == "Bexleyheath" and FINAL_METRICS_FILE.exists():
         try:
@@ -8085,52 +8109,59 @@ elif nav_selection == "⚙️ Model Performance":
     # This section is the original saved model evaluation, not the experiment being trained above.
     _legacy_start = y_test.index.min().strftime("%d %b %Y %H:%M") if len(y_test) else "Not recorded"
     _legacy_end = y_test.index.max().strftime("%d %b %Y %H:%M") if len(y_test) else "Not recorded"
-    st.markdown("### Original saved LSTM evaluation")
-    st.info(
-        f"**Previously saved model results for {st.session_state['current_depot']}** — "
-        f"held-out evaluation **{_legacy_start} to {_legacy_end}** "
-        f"({len(y_test):,} readings). These numbers are from the original saved pipeline. "
-        "They remain visible while a new four-model experiment trains; they are **not live training results**. "
-        "New experiments are separate from this saved-model evaluation."
-    )
-    st.subheader("Model Health & Traceability")
-    st.markdown(
-        f"""
-        <div class="ov-info-grid-4">
-            <div class="ov-info-card">
-                <div class="ov-info-label">Model Health</div>
-                <div class="ov-info-value ov-info-value-small">{model_health_status}</div>
+    from html import escape as _evaluation_escape
+    from streamlit.components.v1 import html as _evaluation_scope_frame
+    _evaluation_scope_frame(f"""
+    <!doctype html><html><head><meta charset="utf-8"><style>
+    * {{box-sizing:border-box}} body {{margin:0;font-family:Arial,sans-serif;line-height:1.45}}
+    .scope {{background:#17365d;color:#fff;border-radius:16px;border-top:4px solid #28b9bc;padding:20px}}
+    h2 {{font-size:23px;margin:0 0 8px;color:#fff}} p {{margin:6px 0;color:#dce9fa;font-size:15px}}
+    .facts {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}}
+    .fact {{background:#21466e;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}}
+    .fact span {{display:block;color:#c4d9ef;font-size:13px}} .fact strong {{display:block;color:white;font-size:17px;margin-top:4px}}
+    @media(max-width:650px) {{.facts {{grid-template-columns:1fr}}}}
+    </style></head><body><section class="scope">
+    <h2>Saved LSTM Model Evaluation</h2>
+    <p>Historical held-out evidence · Previous-day same-time baseline comparison</p>
+    <div class="facts">
+    <div class="fact"><span>Selected depot</span><strong>{_evaluation_escape(str(st.session_state['current_depot']))}</strong></div>
+    <div class="fact"><span>Validation approach</span><strong>Held-out testing</strong></div>
+    <div class="fact"><span>Evaluation coverage</span><strong>{len(y_test):,} readings</strong></div>
+    </div>
+    <p>Both models use the same unseen historical demand readings for a fair comparison. Optional training experiments are separate.</p>
+    </section></body></html>
+    """, height=255, scrolling=True)
+    with st.expander("Model health, traceability & uncertainty", expanded=False):
+        st.subheader("Model Health & Traceability")
+        st.caption(f"Historical test data period: {_legacy_start} to {_legacy_end}. These are reading timestamps, not the evaluation execution date.")
+        st.markdown(
+            f"""
+            <div class="ov-info-grid-4">
+                <div class="ov-info-card">
+                    <div class="ov-info-label">Model Health</div>
+                    <div class="ov-info-value ov-info-value-small">{model_health_status}</div>
+                </div>
+                <div class="ov-info-card">
+                    <div class="ov-info-label">Model Version</div>
+                    <div class="ov-info-value ov-info-value-small">{model_version}</div>
+                </div>
+                <div class="ov-info-card">
+                    <div class="ov-info-label">Held-Out R²</div>
+                    <div class="ov-info-value">{f"{model_r2:.3f}" if np.isfinite(model_r2) else "N/A"}</div>
+                </div>
+                <div class="ov-info-card">
+                    <div class="ov-info-label">Peak Forecast Range</div>
+                    <div class="ov-info-value">{forecast_peak_lower:.1f}–{forecast_peak_upper:.1f} kW</div>
+                </div>
             </div>
-            <div class="ov-info-card">
-                <div class="ov-info-label">Model Version</div>
-                <div class="ov-info-value ov-info-value-small">{model_version}</div>
-            </div>
-            <div class="ov-info-card">
-                <div class="ov-info-label">Held-Out R²</div>
-                <div class="ov-info-value">{f"{model_r2:.3f}" if np.isfinite(model_r2) else "N/A"}</div>
-            </div>
-            <div class="ov-info-card">
-                <div class="ov-info-label">Peak Forecast Range</div>
-                <div class="ov-info-value">{forecast_peak_lower:.1f}–{forecast_peak_upper:.1f} kW</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.caption(
-        "Model health is based on whether held-out MAE and RMSE outperform the previous-day same-time baseline. "
-        "The forecast range is an empirical uncertainty indicator derived from held-out residuals."
-    )
+            """,
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "Model health is based on whether held-out MAE and RMSE outperform the previous-day same-time baseline. "
+            "The forecast range is an empirical uncertainty indicator derived from held-out residuals."
+        )
 
-    metric_test_start = y_test.index.min().strftime("%d %b %Y")
-    metric_test_end = y_test.index.max().strftime("%d %b %Y")
-    st.caption(
-        f"Metric scope: **{st.session_state['current_depot']}** | "
-        f"same untouched held-out test period for LSTM and baseline: "
-        f"**{metric_test_start} – {metric_test_end}** | "
-        f"**{len(y_test):,} observations**"
-    )
-    
     # Custom metric cards are used instead of st.metric so the full labels
     # remain visible without Streamlit truncating them with ellipses.
     # Accuracy summary is calculated from the complete held-out dataset,
@@ -8154,240 +8185,12 @@ elif nav_selection == "⚙️ Model Performance":
                     if _accuracy_actual.size else float("nan"))
     _heldout_rmse = (float(np.sqrt(mean_squared_error(_accuracy_actual, _accuracy_pred)))
                      if _accuracy_actual.size else float("nan"))
-    st.subheader("Historical LSTM Forecast Accuracy Summary")
-    st.caption(
-        "Calculated from the complete held-out test set. These percentages measure "
-        "the size of prediction errors, not the proportion of perfectly correct forecasts. "
-        "The ±1 kW and ±3 kW bands are descriptive, not operational acceptance thresholds."
-    )
-    mae_value = f"{_heldout_mae:.2f} kW"
-    rmse_value = f"{_heldout_rmse:.2f} kW"
-    r2_value = f"{_heldout_r2:.3f}" if np.isfinite(_heldout_r2) else "N/A"
-    within_1_value = f"{_within_1_pct:.1f}%" if np.isfinite(_within_1_pct) else "N/A"
-    within_3_value = f"{_within_3_pct:.1f}%" if np.isfinite(_within_3_pct) else "N/A"
-    above_3_value = f"{_above_3_pct:.1f}%" if np.isfinite(_above_3_pct) else "N/A"
-
-    st.markdown(
-        f"""
-        <style>
-        .perf-card-grid {{
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 16px;
-            margin: 14px 0 22px 0;
-        }}
-        .perf-card {{
-            background: linear-gradient(180deg, #F8FBFF 0%, #EAF3FC 100%);
-            border: 1px solid #CFE0F5;
-            border-radius: 12px;
-            padding: 14px 16px 18px 20px;
-            min-height: 112px;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        }}
-        .perf-card-label {{
-            color: #64748B;
-            font-size: 0.88rem;
-            font-weight: 600;
-            line-height: 1.25;
-            letter-spacing: 0.02em;
-            text-transform: uppercase;
-            white-space: normal;
-            overflow: visible;
-            text-overflow: clip;
-            margin-bottom: 8px;
-        }}
-        .perf-card-value {{
-            color: #0F172A;
-            font-size: 2rem;
-            font-weight: 700;
-            line-height: 1.05;
-        }}
-        @media (max-width: 900px) {{
-            .perf-card-grid {{
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }}
-        }}
-        @media (max-width: 560px) {{
-            .perf-card-grid {{
-                grid-template-columns: 1fr;
-            }}
-        }}
-        </style>
-
-        <div class="perf-card-grid">
-            <div class="perf-card">
-                <div class="perf-card-label">Mean Absolute Error</div>
-                <div class="perf-card-value">{mae_value}</div>
-            </div>
-            <div class="perf-card">
-                <div class="perf-card-label">Root Mean Squared Error</div>
-                <div class="perf-card-value">{rmse_value}</div>
-            </div>
-            <div class="perf-card">
-                <div class="perf-card-label">Predictions Within ±1 kW</div>
-                <div class="perf-card-value">{within_1_value}</div>
-            </div>
-            <div class="perf-card">
-                <div class="perf-card-label">Predictions Within ±3 kW</div>
-                <div class="perf-card-value">{within_3_value}</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    
-    _within_1_width = max(0.0, min(100.0, float(_within_1_pct))) if np.isfinite(_within_1_pct) else 0.0
-    _within_3_width = max(0.0, min(100.0, float(_within_3_pct))) if np.isfinite(_within_3_pct) else 0.0
-    _above_3_width = max(0.0, min(100.0, float(_above_3_pct))) if np.isfinite(_above_3_pct) else 0.0
-
-    st.markdown(
-        f"""
-        <style>
-        .tolerance-summary-wrap {{
-            background: linear-gradient(180deg, #F8FBFF 0%, #EEF5FC 100%);
-            border: 1px solid #D6E4F0;
-            border-radius: 14px;
-            padding: 16px 18px 14px 18px;
-            margin: 0.35rem 0 1rem 0;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        }}
-        .tolerance-summary-title {{
-            color: #0F172A;
-            font-size: 1.05rem;
-            font-weight: 700;
-            margin-bottom: 14px;
-        }}
-        .tolerance-summary-grid {{
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 18px;
-        }}
-        .tolerance-card {{
-            background: rgba(255,255,255,0.72);
-            border: 1px solid #DCE7F2;
-            border-radius: 12px;
-            padding: 14px 14px 12px 14px;
-        }}
-        .tolerance-card-label {{
-            color: #475569;
-            font-size: 0.95rem;
-            font-weight: 600;
-            margin-bottom: 8px;
-            line-height: 1.3;
-        }}
-        .tolerance-card-value {{
-            color: #0F9F50;
-            font-size: 2rem;
-            font-weight: 700;
-            line-height: 1.0;
-            margin-bottom: 10px;
-        }}
-        .tolerance-card-value.warn {{
-            color: #DC2626;
-        }}
-        .tolerance-meter {{
-            width: 100%;
-            height: 10px;
-            background: #E5E7EB;
-            border-radius: 999px;
-            overflow: hidden;
-            margin-bottom: 8px;
-        }}
-        .tolerance-meter-fill {{
-            height: 100%;
-            border-radius: 999px;
-        }}
-        .tolerance-meter-fill.good1 {{
-            width: {_within_1_width:.1f}%;
-            background: linear-gradient(90deg, #0F766E 0%, #15803D 100%);
-        }}
-        .tolerance-meter-fill.good2 {{
-            width: {_within_3_width:.1f}%;
-            background: linear-gradient(90deg, #0F766E 0%, #0F9F8F 100%);
-        }}
-        .tolerance-meter-fill.warn {{
-            width: {_above_3_width:.1f}%;
-            background: linear-gradient(90deg, #F97316 0%, #DC2626 100%);
-        }}
-        .tolerance-card-caption {{
-            color: #64748B;
-            font-size: 0.92rem;
-            line-height: 1.35;
-        }}
-        .tolerance-summary-note {{
-            color: #475569;
-            font-size: 0.92rem;
-            line-height: 1.45;
-            margin-top: 12px;
-        }}
-        @media (max-width: 900px) {{
-            .tolerance-summary-grid {{
-                grid-template-columns: 1fr;
-            }}
-        }}
-        </style>
-
-        <div class="tolerance-summary-wrap">
-            <div class="tolerance-summary-title">LSTM Prediction Accuracy — Error Tolerance Summary</div>
-            <div class="tolerance-summary-grid">
-                <div class="tolerance-card">
-                    <div class="tolerance-card-label">Predictions Within ±1 kW</div>
-                    <div class="tolerance-card-value">{within_1_value}</div>
-                    <div class="tolerance-meter"><div class="tolerance-meter-fill good1"></div></div>
-                    <div class="tolerance-card-caption">Absolute error is 1 kW or less.</div>
-                </div>
-                <div class="tolerance-card">
-                    <div class="tolerance-card-label">Predictions Within ±3 kW</div>
-                    <div class="tolerance-card-value">{within_3_value}</div>
-                    <div class="tolerance-meter"><div class="tolerance-meter-fill good2"></div></div>
-                    <div class="tolerance-card-caption">Absolute error is 3 kW or less.</div>
-                </div>
-                <div class="tolerance-card">
-                    <div class="tolerance-card-label">Predictions With Errors Above 3 kW</div>
-                    <div class="tolerance-card-value warn">{above_3_value}</div>
-                    <div class="tolerance-meter"><div class="tolerance-meter-fill warn"></div></div>
-                    <div class="tolerance-card-caption">Absolute error is greater than 3 kW.</div>
-                </div>
-            </div>
-            <div class="tolerance-summary-note">
-                These percentages describe <strong>prediction-error magnitude</strong>, not the share of error-free forecasts.
-                A value within ±1 kW still contains error; it is simply a small error.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.caption(f"**R² score:** {r2_value} (reported separately from the four primary indicators).")
-
-    tbl = {
-        "Analytics Architecture Signature": ["Mean Absolute Error (MAE)", "Root Mean Squared Error (RMSE)", "Breach Recall Capture Rate (TPR)", "False Alarm Ratio (FP / (TP + FP))"],
-        "Previous-Day Same-Hour Baseline": [f"{model_meta['metrics_baseline']['mae']} kW", f"{model_meta['metrics_baseline']['rmse']} kW", model_meta['metrics_baseline']['recall'], model_meta['metrics_baseline']['far']],
-        "LSTM Depot Demand Forecast Model": [f"{model_meta['metrics_xgb']['mae']} kW", f"{model_meta['metrics_xgb']['rmse']} kW", model_meta['metrics_xgb']['recall'], model_meta['metrics_xgb']['far']]
-    }
-    _arch_df = pd.DataFrame(tbl).set_index("Analytics Architecture Signature")
-    _arch_html = """
-    <div class="ov-architecture-table-wrap">
-        <table class="ov-architecture-table">
-            <thead>
-                <tr>
-                    <th>Evaluation Metric</th>
-                    <th>Previous-Day Same-Time Baseline</th>
-                    <th>LSTM Depot Demand Forecast Model</th>
-                </tr>
-            </thead>
-            <tbody>
-    """
-    for _metric_name, _row in _arch_df.iterrows():
-        _arch_html += (
-            "<tr>"
-            f"<td>{_metric_name}</td>"
-            f"<td>{_row.iloc[0]}</td>"
-            f"<td>{_row.iloc[1]}</td>"
-            "</tr>"
-        )
-    _arch_html += "</tbody></table></div>"
-    st.markdown(_arch_html, unsafe_allow_html=True)
-
+    from html import escape as _perf_escape
+    def _perf_pct(value):
+        return f"{value:.1f}%" if np.isfinite(value) else "N/A"
+    within_1_value = _perf_pct(_within_1_pct)
+    within_3_value = _perf_pct(_within_3_pct)
+    above_3_value = _perf_pct(_above_3_pct)
     mae_improvement = (
         100.0
         * (model_meta["metrics_baseline"]["mae"] - model_meta["metrics_xgb"]["mae"])
@@ -8403,27 +8206,63 @@ elif nav_selection == "⚙️ Model Performance":
         else 0.0
     )
 
-    st.markdown("#### LSTM Improvement vs Previous-Day Same-Time Baseline")
-    st.markdown(
-        f"""
-        <div class="perf-card-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-            <div class="perf-card">
-                <div class="perf-card-label">MAE Reduction vs Baseline</div>
-                <div class="perf-card-value">{mae_improvement:.1f}%</div>
-            </div>
-            <div class="perf-card">
-                <div class="perf-card-label">RMSE Reduction vs Baseline</div>
-                <div class="perf-card-value">{rmse_improvement:.1f}%</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    _perf_rows = [
+        ("Mean absolute error (MAE)", "mae", " kW", f"{mae_improvement:+.1f}% reduction" if mae_improvement >= 0 else f"{abs(mae_improvement):.1f}% increase"),
+        ("Root mean squared error (RMSE)", "rmse", " kW", f"{rmse_improvement:+.1f}% reduction" if rmse_improvement >= 0 else f"{abs(rmse_improvement):.1f}% increase"),
+        ("Breach recall (TPR)", "recall", "", "Higher is better"),
+        ("False alarm ratio", "far", "", "Lower is better"),
+    ]
+    _perf_table = "".join(
+        "<tr><th scope='row'>" + _perf_escape(label) + "</th><td>" + _perf_escape(str(model_meta['metrics_baseline'][key])+unit) + "</td><td><strong>" + _perf_escape(str(model_meta['metrics_xgb'][key])+unit) + "</strong></td><td>" + _perf_escape(change) + "</td></tr>"
+        for label,key,unit,change in _perf_rows
     )
-
-    st.caption("Evaluation uses the same held-out test observations for LSTM and baseline; the test set was not used for LSTM training.")
+    _perf_cards = "".join(
+        f'<div class="opv-mini"><span>{label}</span><strong>{_perf_pct(value)}</strong><div class="opv-track"><i style="width:{max(0,min(100,float(value))) if np.isfinite(value) else 0}%;background:{color}"></i></div></div>'
+        for label,value,color in [("Within ±1 kW",_within_1_pct,"#087f78"),("Within ±3 kW",_within_3_pct,"#087f78"),("Above 3 kW",_above_3_pct,"#b45309")]
+    )
+    _perf_conclusion = ("The saved LSTM reduces both MAE and RMSE compared with the previous-day baseline." if mae_improvement > 0 and rmse_improvement > 0 else "Review the error comparison: the saved LSTM does not improve both error metrics.")
+    from streamlit.components.v1 import html as _validation_frame
+    _validation_frame(f"""
+    <html><head><meta charset="utf-8"></head><body style="margin:0;font-family:Arial,sans-serif">
+    <style>
+    .opv-validation {{background:#f7faff;border:1px solid #cddded;border-radius:14px;padding:18px;color:#172b46!important;font-size:15px;line-height:1.45}}
+    .opv-validation h3,.opv-validation h4 {{color:#17365d!important;margin:0 0 8px!important;padding:0!important}}
+    .opv-validation p {{color:#334155!important;margin:8px 0!important}}
+    .opv-mini-grid {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}}
+    .opv-mini {{background:white;border:1px solid #d7e3ef;border-radius:10px;padding:12px;color:#334155!important}}
+    .opv-mini strong {{display:block;font-size:26px;color:#17365d!important;margin:4px 0}}
+    .opv-scope-tile {{background:#17365d;color:#d4e4f5;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}}
+    .opv-scope-tile strong {{display:block;color:#fff;font-size:20px;margin-top:6px}}
+    .opv-track {{height:6px;background:#dce4ed;border-radius:8px;overflow:hidden}} .opv-track i {{display:block;height:100%}}
+    .opv-table-scroll {{overflow-x:auto;margin:10px 0}}
+    .opv-validation table {{width:100%;border-collapse:collapse;background:white;font-size:14px;margin:0!important}}
+    .opv-validation th,.opv-validation td {{padding:10px!important;border:1px solid #d7e3ef;color:#17365d!important;text-align:left}}
+    .opv-validation thead th {{background:#17365d;color:white!important}}
+    .opv-validation tbody td:nth-child(3) {{background:#e8f5f3}}
+    .opv-validation .opv-note {{border-left:4px solid #087f78;padding:8px 12px;background:#eaf3fa;margin-top:12px}}
+    @media(max-width:650px) {{.opv-mini-grid {{grid-template-columns:1fr}}}}
+    </style>
+    <section class="opv-validation">
+    <h3>Model Performance &amp; Validation Summary</h3>
+    <p>{_perf_escape(str(_performance_depot))} · Historical held-out validation</p>
+    <div class="opv-mini-grid">
+    <div class="opv-scope-tile">Validation approach<strong>Held-out testing</strong></div>
+    <div class="opv-scope-tile">Evaluation coverage<strong>{len(y_test):,} readings</strong></div>
+    <div class="opv-scope-tile">Grid capacity<strong>{float(st.session_state["grid_limit"]):,.1f} kW</strong></div>
+    </div>
+    <h4>Historical prediction error tolerance</h4>
+    <div class="opv-mini-grid">{_perf_cards}</div>
+    <p>The bands overlap: within ±1 kW is included in within ±3 kW. These are descriptive error bands, not operational acceptance thresholds or error-free prediction rates.</p>
+    <h4>Comparison with previous-day same-time baseline</h4>
+    <div class="opv-table-scroll"><table><thead><tr><th>Metric</th><th>Baseline</th><th>Saved LSTM</th><th>Comparison</th></tr></thead><tbody>{_perf_table}</tbody></table></div>
+    <p>Both models are evaluated on the same held-out observations, excluded from LSTM training.</p>
+    <div class="opv-note"><h4>Evaluation conclusion</h4><p>{_perf_conclusion} Recorded breach recall: {_perf_escape(str(model_meta['metrics_xgb']['recall']))}. Use for exploratory demand forecasting and capacity planning with supplementary risk checks. These results do not establish multi-step or hybrid forecast accuracy.</p></div>
+    </section>
+    </body></html>
+    """, height=890, scrolling=True)
 
     st.subheader(
-        f"Held-Out Test Analysis — {y_test.index.min():%d %b %Y} to {y_test.index.max():%d %b %Y}"
+        "Held-Out Test Analysis"
     )
 
     # Full held-out test metrics. The 7-day plots below are visual zooms only.
@@ -8873,7 +8712,7 @@ elif nav_selection == "⚙️ Model Performance":
         _optivolt_plotly_chart(fig_hist_zoom, use_container_width=True)
 
     # New experiments are optional and never displace the original historical evidence.
-    with st.expander("Advanced Training & Model Comparison", expanded=False):
+    with st.expander("Optional research experiments (separate from saved-model evaluation)", expanded=False):
         # Depot-specific four-model experiment: opt-in only, with persistent results.
         st.markdown(f"""<div class="ov-depot-navy"><h3>Four-model evidence · {_html_escape(str(_performance_depot))}</h3>
             <div class="ov-muted">Compare models using this depot's own chronological held-out readings.
@@ -9519,7 +9358,7 @@ elif nav_selection == "📜 Archive History":
     )
 
 elif nav_selection == "⚙️ Settings / Admin":
-    st.title("⚙️ Admin Settings")
+    st.title("⚙️ Settings / Admin")
     st.caption(
         "Manage depot thresholds, forecast display, and upload settings. Advanced model details are available below."
     )
@@ -9528,48 +9367,36 @@ elif nav_selection == "⚙️ Settings / Admin":
         st.success(st.session_state["settings_flash_message"])
         st.session_state["settings_flash_message"] = None
 
-    # Admin-only presentation. Native widgets and callbacks remain unchanged.
-    st.markdown("""<style>
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stVerticalBlock"] {gap:.65rem!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] details {border:1px solid #c8d9eb!important;border-radius:13px!important;overflow:hidden;background:#fff!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] summary {background:#17385d!important;padding:.75rem 1rem!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpander"] summary * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stExpanderDetails"] {padding:.85rem 1rem!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled) {background:#174b85!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #174b85!important;opacity:1!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:not(:disabled) * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button:disabled {background:#e2e8f0!important;color:#475569!important;border:1px solid #94a3b8!important;opacity:1!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) button:disabled * {color:#475569!important;-webkit-text-fill-color:#475569!important;}
-    section[data-testid="stMain"]:has(.ov-admin-summary) [data-testid="stSlider"] [role="slider"] {background:#0f766e!important;}
-    .ov-admin-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:0 0 6px;}
-    .ov-admin-tile {background:#17385d;border-top:3px solid #28c3c6;border-radius:12px;padding:14px 16px;min-width:0;}
-    .ov-admin-tile * {color:#fff!important;-webkit-text-fill-color:#fff!important;}
-    .ov-admin-tile small {display:block;font-size:.76rem;font-weight:600;}
-    .ov-admin-tile strong {display:block;font-size:1.35rem;margin-top:5px;overflow-wrap:anywhere;}
-    .ov-admin-heading {background:#e7eff9;border-left:4px solid #2563eb;border-radius:8px;padding:10px 14px;margin:8px 0 2px;font-size:1.08rem;font-weight:750;color:#17385d!important;}
-    .ov-admin-heading.ov-reset {background:#fff3df;border-left-color:#b45309;color:#78350f!important;}
-    </style>""", unsafe_allow_html=True)
+    st.markdown(
+        f"""
+        <div style="
+            background:linear-gradient(135deg,#E8F3FF,#E8F8F4);
+            border:1px solid #B7D6EC;
+            border-radius:14px;
+            padding:14px 16px;
+            margin:8px 0 18px 0;">
+            <div style="font-size:.72rem;font-weight:800;color:#37627F;
+                        text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px;">
+                Currently Applied Settings
+            </div>
+            <div style="font-weight:750;color:#102A43;line-height:1.75;">
+                Organisation: {st.session_state.get('org_name', 'Optivolt Solutions Limited')}<br>
+                Forecast horizon: {int(st.session_state.get('forecast_horizon', 24))} hours ·
+                Chart height: {int(st.session_state.get('preferred_chart_height', 450))} px ·
+                Layout: {st.session_state.get('display_density', 'Compact')} ·
+                Theme: {st.session_state.get('display_theme', 'Optivolt Blue / Teal')}<br>
+                Minimum upload history: {int(st.session_state.get('min_upload_history_days', 28))} days ·
+                Uploaded-depot retraining: {int(st.session_state.get('retrain_epochs', LSTM_EPOCHS))} epochs /
+                batch {int(st.session_state.get('retrain_batch_size', LSTM_BATCH_SIZE))}
+<br>
+                Settings audit entries: {len(st.session_state.get('admin_change_log', []))}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    def _admin_heading(label, reset=False):
-        cls = "ov-admin-heading ov-reset" if reset else "ov-admin-heading"
-        st.markdown(f'<div class="{cls}">{_html_escape(label)}</div>', unsafe_allow_html=True)
-
-    def _admin_tiles(items):
-        tiles = ''.join(f'<div class="ov-admin-tile"><small>{_html_escape(str(label))}</small><strong>{_html_escape(str(value))}</strong></div>' for label, value in items)
-        st.markdown(f'<div class="ov-admin-summary">{tiles}</div>', unsafe_allow_html=True)
-
-    _admin_tiles([
-        ("Active depot", st.session_state["current_depot"]),
-        ("Grid capacity", f"{float(st.session_state['grid_limit']):.1f} kW"),
-        ("Warning threshold", f"{float(st.session_state['warn_threshold']):.1f} kW"),
-        ("Default forecast", f"{int(st.session_state.get('forecast_horizon', 24))} hours"),
-    ])
-    with st.expander("Currently applied settings"):
-        st.write("Organisation:", st.session_state.get("org_name", "Optivolt Solutions Limited"))
-        st.write("Display:", f"{st.session_state.get('preferred_chart_height', 450)} px · {st.session_state.get('display_density', 'Compact')} · {st.session_state.get('display_theme', 'Optivolt Blue / Teal')}")
-        st.write("Minimum upload history:", f"{st.session_state.get('min_upload_history_days', 28)} days")
-        st.write("Retraining defaults:", f"{st.session_state.get('retrain_epochs', LSTM_EPOCHS)} epochs / batch {st.session_state.get('retrain_batch_size', LSTM_BATCH_SIZE)}")
-        st.write("Settings audit entries:", len(st.session_state.get("admin_change_log", [])))
-    _admin_heading("Application Controls")
+    st.subheader("Application Controls")
 
     # Organisation
     with st.expander("Organisation Settings", expanded=True):
@@ -9587,7 +9414,7 @@ elif nav_selection == "⚙️ Settings / Admin":
                 key="admin_portal_title",
             )
 
-        if st.button("Apply organisation settings", key="apply_org_settings", type="primary"):
+        if st.button("Apply organisation settings", key="apply_org_settings"):
             new_org_name = admin_org_name.strip() or "Optivolt Solutions Limited"
             new_portal_title = admin_portal_title.strip() or "Optivolt EV Depot Intelligence Portal"
 
@@ -9671,7 +9498,7 @@ elif nav_selection == "⚙️ Settings / Admin":
 
         if st.button(
             "Apply depot & alert settings",
-            key="apply_depot_alert_settings", type="primary",
+            key="apply_depot_alert_settings",
             disabled=not confirm_large_threshold_change,
         ):
             active_depot = st.session_state["current_depot"]
@@ -9908,7 +9735,8 @@ elif nav_selection == "⚙️ Settings / Admin":
             )
             st.rerun()
 
-    _admin_heading("Model and Administration Details")
+    st.markdown("---")
+    st.subheader("Model and Administration Details")
     with st.expander("Model training summary and performance details"):
 
         training_summary_rows = [
@@ -9941,7 +9769,7 @@ elif nav_selection == "⚙️ Settings / Admin":
     with st.expander("Full pipeline metadata (JSON)"):
         st.json(model_meta)
 
-    _admin_heading("Read-Only Model Architecture")
+    st.subheader("Read-Only Model Architecture")
     with st.expander("View model architecture and training defaults"):
         architecture_rows = [
             ("Input sequence", "96 × 1"),
@@ -9962,7 +9790,8 @@ elif nav_selection == "⚙️ Settings / Admin":
             "Editable retraining defaults above affect only future uploaded-depot retraining."
         )
 
-    _admin_heading("Model Management")
+    st.markdown("---")
+    st.subheader("Model Management")
     mm1, mm2 = st.columns(2)
     with mm1:
         if st.button("Clear forecast cache", use_container_width=True, key="clear_forecast_cache"):
@@ -9975,7 +9804,8 @@ elif nav_selection == "⚙️ Settings / Admin":
             st.session_state["active_uploaded_pipeline_depot"] = None
             st.toast("Model resources will reload on the next request.")
 
-    _admin_heading("Export Configuration")
+    st.markdown("---")
+    st.subheader("Export Configuration")
 
     admin_report_rows = [
         ("Organisation", st.session_state.get("org_name", "Optivolt Solutions Limited")),
@@ -10065,7 +9895,8 @@ elif nav_selection == "⚙️ Settings / Admin":
             key="download_admin_config_pdf",
         )
 
-    _admin_heading("Settings Audit Trail")
+    st.markdown("---")
+    st.subheader("Settings Audit Trail")
     st.caption(
         "Session-only record of changes made through Settings / Admin."
     )
@@ -10108,7 +9939,8 @@ elif nav_selection == "⚙️ Settings / Admin":
             "No Settings / Admin changes have been recorded in this session yet."
         )
 
-    _admin_heading("System Information")
+    st.markdown("---")
+    st.subheader("System Information")
     system_rows = [
         ("Application", st.session_state.get("portal_title", "Optivolt EV Depot Intelligence Portal")),
         ("Application version", "1.1"),
@@ -10119,10 +9951,10 @@ elif nav_selection == "⚙️ Settings / Admin":
         ("NumPy", np.__version__),
         ("Runtime platform", platform.system()),
     ]
-    with st.expander("Runtime versions and application details", expanded=False):
-        _optivolt_styled_table(pd.DataFrame(system_rows, columns=["System Item", "Value"]))
+    _optivolt_styled_table(pd.DataFrame(system_rows, columns=["System Item", "Value"]))
 
-    _admin_heading("Audit / Traceability")
+    st.markdown("---")
+    st.subheader("Audit / Traceability")
     uploaded_registry = st.session_state.get("uploaded_depots_registry", {})
     audit_rows = [
         ("Active depot", st.session_state["current_depot"]),
@@ -10134,10 +9966,10 @@ elif nav_selection == "⚙️ Settings / Admin":
         ("Uploaded depot records", str(len(uploaded_registry))),
         ("Data status", "Historical project dataset; not live telemetry"),
     ]
-    with st.expander("Data provenance and model traceability", expanded=False):
-        _optivolt_styled_table(pd.DataFrame(audit_rows, columns=["Audit Item", "Value"]))
+    _optivolt_styled_table(pd.DataFrame(audit_rows, columns=["Audit Item", "Value"]))
 
-    _admin_heading("Reset Controls", reset=True)
+    st.markdown("---")
+    st.subheader("Reset Controls")
     st.warning(
         "Reset controls affect the current application session. "
         "Built-in source data and model files are not deleted."
@@ -10218,16 +10050,3 @@ elif nav_selection == "⚙️ Settings / Admin":
 
 st.markdown(f"<div class='commercial-footer'>🛡️ Security Status: Checked | Core Architecture: {model_meta['model_type']} | Horizon: {st.session_state['forecast_horizon']}H</div>", unsafe_allow_html=True)
 
-# Contrast safeguards for Streamlit controls inside navy result cards.
-st.markdown("""<style>
-.ov-result-advice, .ov-result-advice strong {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;}
-.ov-depot-navy strong, .ov-depot-navy h3 {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;}
-section[data-testid="stMain"] button:disabled {color:#334155!important;-webkit-text-fill-color:#334155!important;background:#E2E8F0!important;opacity:1!important;}
-section[data-testid="stMain"] button:disabled * {color:#334155!important;-webkit-text-fill-color:#334155!important;}
-section[data-testid="stMain"] .stButton button:not(:disabled),
-section[data-testid="stMain"] .stDownloadButton button:not(:disabled) {background:#174B85!important;color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;border:1px solid #78A5D2!important;opacity:1!important;}
-section[data-testid="stMain"] .stButton button:not(:disabled) *,
-section[data-testid="stMain"] .stDownloadButton button:not(:disabled) * {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;}
-section[data-testid="stMain"] .stButton button:disabled,
-section[data-testid="stMain"] .stDownloadButton button:disabled {background:#E2E8F0!important;color:#334155!important;-webkit-text-fill-color:#334155!important;border:1px solid #94A3B8!important;opacity:1!important;}
-</style>""",unsafe_allow_html=True)
