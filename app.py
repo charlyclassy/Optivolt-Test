@@ -1196,6 +1196,24 @@ if "session" in st.query_params:
 def optivolt_public_home() -> None:
     """Prospective-customer landing page; no model inference or demo-depot data."""
     st.markdown("""<style>
+    /* Scoped public CTA contrast; override nested theme text colours. */
+    section[data-testid="stMain"] .st-key-ov_home_signup button:not(:disabled),
+    section[data-testid="stMain"] .st-key-ov_home_signup button:not(:disabled) * {
+        color:#FFFFFF !important; -webkit-text-fill-color:#FFFFFF !important;
+        font-weight:750 !important; opacity:1 !important;
+    }
+    section[data-testid="stMain"] .st-key-ov_home_signup button:not(:disabled) {
+        background:#4F46E5 !important; background-image:none !important;
+        border:1px solid #4338CA !important;
+    }
+    section[data-testid="stMain"] .st-key-ov_home_signup button:not(:disabled):hover {
+        background:#4338CA !important;
+    }
+    section[data-testid="stMain"] .st-key-ov_home_signin_2 button:not(:disabled),
+    section[data-testid="stMain"] .st-key-ov_home_signin_2 button:not(:disabled) * {
+        color:#102B50 !important; -webkit-text-fill-color:#102B50 !important;
+        font-weight:700 !important; opacity:1 !important;
+    }
     .ov-home-hero{background:linear-gradient(116deg,#101d3e 0%,#17396b 62%,#087f8d 100%);
         color:white;border-radius:22px;padding:clamp(24px,3vw,46px);margin:8px 0 18px;
         box-shadow:0 12px 30px rgba(15,38,80,.13)}
